@@ -40,7 +40,8 @@ Live-provider acceptance stays blocked; no SLA or production readiness claim.
    failed checks stay failed.
 2. Require both hosted Python source jobs, both Docker/Compose runtime jobs,
    and both full security gates to pass on the exact intended source SHA.
-   Check genuine branch push and PR runs. Follow repository rules and required
+   Check genuine branch push and PR runs, including the existing protected
+   `source` context. It fails unless both complete matrices succeed. Follow repository rules and required
    reviewer decisions, then verify the exact main SHA and release artifacts
    again after a normal merge. From the verified main SHA, a manual verify
    run with `retain_verified_images` can preserve tested archives for three

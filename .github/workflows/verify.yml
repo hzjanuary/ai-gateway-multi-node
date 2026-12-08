@@ -16,7 +16,8 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  source:
+  source_matrix:
+    name: source (${{ matrix.python }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -107,3 +108,19 @@ jobs:
             .local/verification/*.txt
             .local/verification/source-*.tar
             !.local/verification/image-scan.json
+
+  source:
+    # This exact check name is required by the existing GitHub main ruleset.
+    # A matrix result succeeds only if each required variant succeeds.
+    name: source
+    if: always()
+    needs: [source_matrix, image]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail closed unless source and image matrices passed
+        env:
+          SOURCE_MATRIX_RESULT: ${{ needs.source_matrix.result }}
+          IMAGE_MATRIX_RESULT: ${{ needs.image.result }}
+        run: |
+          printf 'Source matrix: %s\nImage matrix: %s\n' "$SOURCE_MATRIX_RESULT" "$IMAGE_MATRIX_RESULT"
+          test "$SOURCE_MATRIX_RESULT" = success && test "$IMAGE_MATRIX_RESULT" = success
