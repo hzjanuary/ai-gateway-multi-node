@@ -9,7 +9,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -27,8 +29,13 @@ def main():
     parser.add_argument("--build", action="store_true")
     parser.add_argument("--quality", action="store_true")
     parser.add_argument("--ui", action="store_true")
+    parser.add_argument("--ui-wheel", type=Path)
     parser.add_argument("--output", type=Path, default=Path(".local/verification"))
     args = parser.parse_args()
+    if (args.ui and args.build or args.quality) and args.ui_wheel is None:
+        parser.error("--ui-wheel is required for UI builds or full clean-archive quality")
+    if args.ui_wheel is not None:
+        args.ui_wheel = args.ui_wheel.absolute()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     sha = run(["git", "rev-parse", "HEAD"]).decode().strip()
@@ -68,10 +75,31 @@ def main():
             base = re.search(r"(?m)^FROM ([^\s]+@sha256:[0-9a-f]{64}) AS runtime-deps$", dockerfile)
             assert base, "Missing pinned runtime base in the committed Dockerfile"
             result["base_manifest"] = base.group(1)
+            quality_source = source
+            if args.quality and not args.ui:
+                # Full existing UI tests use a separate copy; headless Docker
+                # build sees the original archive without any staged wheel.
+                quality_source = scratch / "quality-with-ui"
+                shutil.copytree(source, quality_source)
+            if args.ui and args.build or args.quality:
+                with_wheel = source if args.ui else quality_source
+                vendor = with_wheel / "vendor"
+                vendor.mkdir(mode=0o700, exist_ok=True)
+                receipt = run(
+                    [
+                        sys.executable,
+                        str(with_wheel / "scripts/ui_wheel/verify.py"),
+                        str(args.ui_wheel),
+                        "--stage-dir",
+                        str(vendor / "gateway-ui"),
+                    ]
+                )
+                (out / "admitted-ui-wheel.json").write_bytes(receipt)
+                checks["verified_ui_wheel_staged_after_clean_source_hash"] = True
             if args.quality:
                 synced = subprocess.run(
                     ["uv", "sync", "--locked", "--extra", "ui"],
-                    cwd=source,
+                    cwd=quality_source,
                     capture_output=True,
                     check=False,
                 )
@@ -79,7 +107,7 @@ def main():
                 (out / "clean-sync.stderr.txt").write_bytes(synced.stderr)
                 assert synced.returncode == 0, "Clean dependency installation failed"
                 # Source archive has no .git; source/history gates run at original Git checkout.
-                (source / ".local/verification").mkdir(parents=True, exist_ok=True)
+                (quality_source / ".local/verification").mkdir(parents=True, exist_ok=True)
                 for label, command in [
                     (
                         "ruff",
@@ -118,13 +146,13 @@ def main():
                     ),
                 ]:
                     completed = subprocess.run(
-                        command, cwd=source, capture_output=True, check=False
+                        command, cwd=quality_source, capture_output=True, check=False
                     )
                     (out / f"clean-{label}.stdout.txt").write_bytes(completed.stdout)
                     (out / f"clean-{label}.stderr.txt").write_bytes(completed.stderr)
                     assert completed.returncode == 0, f"Clean {label} failed"
                 (out / "clean-pytest.xml").write_bytes(
-                    (source / ".local/verification/pytest.xml").read_bytes()
+                    (quality_source / ".local/verification/pytest.xml").read_bytes()
                 )
                 checks["clean_locked_install_quality_package"] = True
             if args.build:
@@ -133,8 +161,8 @@ def main():
                     "build",
                     "--build-arg",
                     f"SOURCE_REVISION={sha}",
-                    "--build-arg",
-                    f"INSTALL_UI={'true' if args.ui else 'false'}",
+                    "--target",
+                    "runtime-ui" if args.ui else "runtime-headless",
                     "-t",
                     args.image,
                     str(source),

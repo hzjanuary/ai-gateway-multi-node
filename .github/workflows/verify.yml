@@ -1,12 +1,6 @@
 name: AI Gateway Multi-Node — verify source and image independently
 on:
   workflow_dispatch:
-    inputs:
-      retain_verified_images:
-        description: Retain verified image archives locally in Actions for release review; does not push images.
-        type: boolean
-        required: false
-        default: false
   pull_request:
   push:
     branches: [main, feat/spec-001-oss-inference-gateway, chore/rebrand-ai-gateway-multi-node, fix/al2023-image-release]
@@ -19,6 +13,7 @@ jobs:
   source_matrix:
     name: source (${{ matrix.python }})
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -27,19 +22,22 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
         with:
           version: '0.6.5'
+      - name: Rebuild and verify the UI wheel from pinned public source
+        run: /usr/bin/python3 scripts/ui_wheel/prepare_ci.py
       - run: uv sync --locked --extra ui --python '${{ matrix.python }}'
       - run: mkdir -p .local/verification
       - run: ./scripts/quality.sh
       - name: Python advisory gates (all severities)
         run: |
           uv run python -m pip_audit --require-hashes --no-deps --disable-pip -r requirements.txt --format json --output .local/verification/python-headless.json
-          uv run python -m pip_audit --require-hashes --no-deps --disable-pip -r requirements-ui.txt --format json --output .local/verification/python-ui.json
+          uv run python -m pip_audit --require-hashes --no-deps --disable-pip -r requirements-ui.vendor-baseline.txt --format json --output .local/verification/python-ui.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -51,6 +49,7 @@ jobs:
             .local/verification/*.txt
   image:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -59,16 +58,21 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
         with:
           version: '0.6.5'
+      - name: Rebuild and verify the UI wheel from pinned public source
+        run: /usr/bin/python3 scripts/ui_wheel/prepare_ci.py
       - run: uv sync --locked --extra ui
       - name: Clean committed archive and actual image runtime
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
           if [ "$VARIANT" = ui ]; then ui_flag=--ui; else ui_flag=; fi
-          uv run python scripts/release_smoke.py --build --quality $ui_flag --image gateway-ci:$VARIANT
+          uv run python scripts/release_smoke.py --build --quality $ui_flag \
+            --ui-wheel vendor/gateway-ui/streamlit-1.66.1+gateway.local1-py3-none-any.whl \
+            --image "gateway-ci:$VARIANT"
       - name: Image vulnerabilities, secrets, licenses, SBOM and provenance
         env:
           VARIANT: ${{ matrix.variant }}
@@ -88,15 +92,6 @@ jobs:
           path: .local/verification/image-scan.json
           include-hidden-files: true
           if-no-files-found: error
-      - name: Retain verified image archive for manual review
-        if: ${{ success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.retain_verified_images }}
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: verified-image-${{ matrix.variant }}
-          path: .local/verification/image.tar
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 3
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -106,7 +101,6 @@ jobs:
             .local/verification/*.json
             .local/verification/*.xml
             .local/verification/*.txt
-            .local/verification/source-*.tar
             !.local/verification/image-scan.json
 
   source:

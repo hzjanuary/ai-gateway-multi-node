@@ -1,0 +1,7 @@
+This private experimental wheel is a downstream Gateway build from Streamlit 1.66.1
+(ca6718b7d3d788c31c97d1bc9144fd8388168f57). It is not an official Streamlit release.
+The optional browser Graphviz renderer, its implementation tests, its direct dependencies
+and unneeded transitive lock entries were omitted; the renderer instead shows a static notice.
+See exact recorded source, downstream patch, lock patch, and build receipts for the changes.
+Streamlit's original LICENSE and NOTICES are retained unmodified. NOTICES may therefore
+mention formerly included optional components that this downstream wheel does not ship.

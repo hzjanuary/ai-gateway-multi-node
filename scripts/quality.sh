@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 mkdir -p .local/verification
+python scripts/ui_wheel/audit_projection.py
 uv lock --check
 uv export --quiet --locked --no-dev --no-emit-project --format requirements-txt --output-file /tmp/gateway-requirements-check.txt
 uv export --quiet --locked --no-dev --extra ui --no-emit-project --format requirements-txt --output-file /tmp/gateway-requirements-ui-check.txt

@@ -28,8 +28,11 @@ Security = "https://github.com/hzjanuary/ai-gateway-multi-node/security"
 
 [project.optional-dependencies]
 ui = [
-    "streamlit==1.66.1",
+    "streamlit==1.66.1+gateway.local1",
 ]
+
+[tool.uv.sources]
+streamlit = { path = "vendor/gateway-ui/streamlit-1.66.1+gateway.local1-py3-none-any.whl" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["gateway"]
