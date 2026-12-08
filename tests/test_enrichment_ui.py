@@ -1,8 +1,12 @@
 import json
+import os
+import stat
+import sys
 import time
 from pathlib import Path
 
 import httpx
+import pytest
 
 from gateway.config import Settings, initialize, token_hash
 from tests.conftest import (
@@ -64,6 +68,45 @@ def test_admin_ui_missing_secret_fails_closed(tmp_path, monkeypatch):
     assert not test.exception
     assert test.error and "disabled" in test.error[0].value
     assert len(test.text_input) == 0 and len(test.json) == 0
+
+
+@pytest.mark.parametrize("home_accessible", [True, False])
+def test_cli_streamlit_home_is_private_and_scoped(tmp_path, monkeypatch, home_accessible):
+    from streamlit.web import cli as streamlit_cli
+
+    from gateway.cli import parser, run
+
+    original = tmp_path / "configured-home"
+    original.mkdir(mode=0o700)
+    original_access = os.access
+
+    def access(path, mode, *args, **kwargs):
+        if path == original:
+            return home_accessible
+        return original_access(path, mode, *args, **kwargs)
+
+    monkeypatch.setenv("HOME", str(original))
+    monkeypatch.setenv("GATEWAY_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("GATEWAY_UI_ROLE", "chat")
+    monkeypatch.setattr(sys, "argv", ["gateway"])
+    monkeypatch.setattr(os, "access", access)
+    seen = []
+
+    def fail_at_startup():
+        observed = Path.home()
+        seen.append(observed)
+        assert stat.S_IMODE(observed.stat().st_mode) == 0o700
+        assert observed.stat().st_uid == os.geteuid()
+        raise RuntimeError("synthetic UI startup failure")
+
+    monkeypatch.setattr(streamlit_cli, "main", fail_at_startup)
+    with pytest.raises(RuntimeError, match="synthetic UI startup failure"):
+        run(parser().parse_args(["ui", "chat"]))
+    assert len(seen) == 1 and Path.home() == original
+    if home_accessible:
+        assert seen[0] == original and original.exists()
+    else:
+        assert seen[0] != original and not seen[0].exists()
 
 
 def test_optional_admin_and_chat_use_api_auth(tmp_path, monkeypatch, upstream):

@@ -93,6 +93,9 @@ def main() -> None:
     if run("gitleaks", [sys.executable, "scripts/secret_gate.py", "--output", str(out)]).returncode:
         failures.append("gitleaks-unreviewed")
     archive = out / "image.tar"
+    scanned_rpms: set[str] = set()
+    scanned_python: set[str] = set()
+    python_distributions: set[str] = set()
     saved = subprocess.run(
         ["docker", "image", "save", args.image, "--output", str(archive)],
         capture_output=True,
@@ -102,6 +105,8 @@ def main() -> None:
     if saved.returncode:
         failures.append("image-save")
     else:
+        with archive.open("rb") as stream:
+            status["image_archive_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
         with tarfile.open(archive) as tar:
             docker_manifest = json.load(tar.extractfile("manifest.json"))[0]
             config_data = tar.extractfile(docker_manifest["Config"]).read()
@@ -153,6 +158,7 @@ def main() -> None:
                 "--scanners",
                 "vuln,secret,license",
                 "--license-full",
+                "--list-all-pkgs",
                 "--exit-code",
                 "0",
             ],
@@ -161,6 +167,13 @@ def main() -> None:
             failures.append("image-scanner")
         else:
             report = json.loads(result.stdout)
+            for item in report.get("Results", []):
+                if item.get("Class") == "os-pkgs" and item.get("Type") == "amazon":
+                    scanned_rpms.update(p["Name"] for p in item.get("Packages", []))
+                elif item.get("Type") == "python-pkg":
+                    scanned_python.update(
+                        p["Name"].lower().replace("_", "-") for p in item.get("Packages", [])
+                    )
             vulnerabilities = [
                 v for item in report.get("Results", []) for v in item.get("Vulnerabilities", [])
             ]
@@ -234,6 +247,7 @@ def main() -> None:
         failures.append("license-inventory")
     else:
         for package in json.loads(result.stdout):
+            python_distributions.add(package["name"].lower().replace("_", "-"))
             evidence = str(
                 [package["license_expression"], package["license"], package["classifiers"]]
             )
@@ -251,9 +265,11 @@ def main() -> None:
                 )
             ):
                 failures.append("license-review:" + package["name"])
-    run("image-provenance", ["docker", "image", "inspect", args.image])
-    run("scanner-version", ["docker", "run", "--rm", TRIVY, "--version"])
-    run(
+    if run("image-provenance", ["docker", "image", "inspect", args.image]).returncode:
+        failures.append("image-provenance")
+    if run("scanner-version", ["docker", "run", "--rm", TRIVY, "--version"]).returncode:
+        failures.append("scanner-version")
+    inventory = run(
         "os-packages",
         [
             "docker",
@@ -262,12 +278,29 @@ def main() -> None:
             "--network",
             "none",
             "--entrypoint",
-            "dpkg-query",
+            "rpm",
             args.image,
-            "-W",
-            "-f=${Package}\t${Version}\t${source:Package}\t${source:Version}\n",
+            "-qa",
+            "--qf",
+            r"%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\t%{LICENSE}\t%{SIGPGP:pgpsig}\n",
         ],
     )
+    rpm_names = {row.split("\t", 1)[0] for row in inventory.stdout.decode().splitlines()}
+    expected_rpms = {"python3.13", "python3.13-libs", "glibc", "openssl-libs", "expat", "libzstd"}
+    missing_rpms = sorted(rpm_names - scanned_rpms - {"gpg-pubkey"})
+    missing_python = sorted(python_distributions - scanned_python)
+    status["image_inventory_coverage"] = {
+        "rpm_entries": len(rpm_names),
+        "scanned_rpm_entries": len(scanned_rpms),
+        "missing_rpms": missing_rpms,
+        "python_distributions": len(python_distributions),
+        "scanned_python_distributions": len(scanned_python),
+        "missing_python": missing_python,
+    }
+    if inventory.returncode or not expected_rpms <= rpm_names or missing_rpms:
+        failures.append("os-package-inventory")
+    if not python_distributions or missing_python:
+        failures.append("python-package-inventory")
     status["failures"] = failures
     status["image_security_gate_passed"] = not failures
     (out / "security-summary.json").write_text(json.dumps(status, indent=2) + "\n")

@@ -1,24 +1,42 @@
-# linux/amd64 release baseline; refresh digest through reviewed security rebuilds.
-FROM python:3.13-slim-trixie@sha256:aaf08c5490d52cd92bc27142a5215b1e47355a5eaf9adfad2a0fbc022d0b5490 AS dependencies
+# Linux amd64. Refresh the pinned vendor snapshot and matching signed RPMs together.
+FROM public.ecr.aws/amazonlinux/amazonlinux:2023.12.20261204.0-minimal@sha256:a94c1bf58d6b2bfea28d95c1e472431fb492ab3267d91ff0a79100c68f888fbc AS runtime-deps
+# Keep the vendor RPM database, signatures, package changelogs/licenses, and CA roots.
+# AWS ALAS2023-2026-3561 fixes CVE-2026-115791 in both Python runtime packages.
+RUN dnf --releasever=2023.12.20261204 --setopt=amazonlinux.gpgcheck=1 --setopt=amazonlinux.repo_gpgcheck=1 --setopt=amazonlinux.skip_if_unavailable=0 --setopt=install_weak_deps=0 -y \
+      install python3.13-3.13.18-1.amzn2023.0.2 python3.13-libs-3.13.18-1.amzn2023.0.2 ca-certificates libstdc++ && \
+    dnf clean all && \
+    rpm -qf /usr/bin/python3.13 && \
+    python3.13 -c 'import ssl, sqlite3, sys, pyexpat; assert sys.version_info[:3] == (3, 13, 18); print(ssl.OPENSSL_VERSION, sqlite3.sqlite_version, pyexpat.EXPAT_VERSION)' && \
+    ln -s /usr/bin/python3.13 /usr/local/bin/python
+
+FROM runtime-deps AS dependency-tools
+RUN dnf --releasever=2023.12.20261204 --setopt=amazonlinux.gpgcheck=1 --setopt=amazonlinux.repo_gpgcheck=1 --setopt=amazonlinux.skip_if_unavailable=0 --setopt=install_weak_deps=0 -y install python3.13-pip && \
+    dnf clean all
+
+FROM dependency-tools AS dependencies
 ARG INSTALL_UI=false
 WORKDIR /build
 COPY requirements.txt requirements-ui.txt ./
-RUN if [ "$INSTALL_UI" = true ]; then req=requirements-ui.txt; else req=requirements.txt; fi; \
+RUN case "$INSTALL_UI" in true) req=requirements-ui.txt;; false) req=requirements.txt;; *) exit 1;; esac && \
     python -m pip install --no-cache-dir --no-deps --require-hashes --only-binary=:all: --no-compile --target=/opt/packages -r "$req"
 
-FROM python:3.13-slim-trixie@sha256:aaf08c5490d52cd92bc27142a5215b1e47355a5eaf9adfad2a0fbc022d0b5490 AS runtime
+FROM runtime-deps AS runtime
 ARG SOURCE_REVISION=uncommitted
 LABEL org.opencontainers.image.title="AI Gateway Multi-Node" \
-      org.opencontainers.image.source="https://github.com/hzjanuary/ai-gateway-multi-node" \
       org.opencontainers.image.description="Self-hosted FastAPI inference routing with bounded Cloudflare Workers AI and Ollama fallback" \
+      org.opencontainers.image.source="https://github.com/hzjanuary/ai-gateway-multi-node" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.revision=$SOURCE_REVISION
-RUN python -m pip uninstall -y pip && \
-    groupadd --gid 10001 gateway && useradd --uid 10001 --gid gateway --create-home gateway && \
-    install -d -m 0700 -o 10001 -g 10001 /var/lib/gateway
+RUN python -c 'import importlib.util; assert importlib.util.find_spec("pip") is None' && \
+    command -v getent >/dev/null && ! getent passwd 10001 && ! getent group 10001 && \
+    printf '%s\n' 'gateway:x:10001:' >> /etc/group && \
+    printf '%s\n' 'gateway:x:10001:10001:gateway:/home/gateway:/sbin/nologin' >> /etc/passwd && \
+    mkdir -p /var/lib/gateway /home/gateway && \
+    chown 10001:10001 /var/lib/gateway /home/gateway && \
+    chmod 0700 /var/lib/gateway /home/gateway
 WORKDIR /app
 ENV PYTHONPATH=/opt/packages:/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
-    GATEWAY_CONFIG_DIR=/var/lib/gateway
+    HOME=/home/gateway GATEWAY_CONFIG_DIR=/var/lib/gateway
 COPY --from=dependencies /opt/packages /opt/packages
 COPY gateway /app/gateway
 COPY LICENSE NOTICE /app/

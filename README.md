@@ -17,7 +17,7 @@ credential, paid call, web search or dashboard is enabled by installation.
 ## Security Notice — Review Before Self-Hosting
 
 This is an **early open-source preview for development, experimentation and
-self-hosting**. The currently tested Docker images have unresolved Debian OS
+self-hosting**. The original v0.1.0 Debian Docker images had unresolved OS
 vulnerabilities, including **44 HIGH findings**. Docker image-security approval
 remains **FAIL**; source-only publication is a separate owner decision.
 
@@ -34,7 +34,9 @@ the entire CI workflow passed: image-security jobs retain their failed results.
 Read the [security findings](docs/release/security-findings.md),
 [verification report](docs/release/verification.md), [security policy](SECURITY.md)
 and [source-preview owner decision](docs/release/source-preview-decision.md)
-before installing. This release supplies source archives, not prebuilt images.
+before installing. That release supplies source archives, not prebuilt images.
+See [container remediation status](docs/release/al2023-image-candidate.md) for the
+newer Amazon Linux candidate and its independent release requirements.
 
 **Release decisions and measured limitations:** [verification](docs/release/verification.md).
 Source readiness and image security approval are independent. No availability SLA.

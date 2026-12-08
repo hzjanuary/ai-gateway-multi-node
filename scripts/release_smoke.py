@@ -8,14 +8,13 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tarfile
 import tempfile
 import time
 import uuid
 from pathlib import Path
-
-BASE = "python:3.13-slim-trixie@sha256:aaf08c5490d52cd92bc27142a5215b1e47355a5eaf9adfad2a0fbc022d0b5490"
 
 
 def run(command, *, stdin=None, cwd=None):
@@ -65,6 +64,10 @@ def main():
                 )
                 tar.extractall(source, filter="data")
             checks["source_archive_no_operator_state"] = True
+            dockerfile = (source / "Dockerfile").read_text()
+            base = re.search(r"(?m)^FROM ([^\s]+@sha256:[0-9a-f]{64}) AS runtime-deps$", dockerfile)
+            assert base, "Missing pinned runtime base in the committed Dockerfile"
+            result["base_manifest"] = base.group(1)
             if args.quality:
                 synced = subprocess.run(
                     ["uv", "sync", "--locked", "--extra", "ui"],
@@ -147,7 +150,6 @@ def main():
             result["docker_image_id"] = image["Id"]
             result["oci_descriptor"] = image.get("Descriptor")
             result["repo_digests"] = image["RepoDigests"]
-            result["base_manifest"] = BASE
             # No registry publish, hence local images need not have a registry RepoDigest.
             run(["docker", "network", "create", "--internal", prefix])
             network_created = True
@@ -166,7 +168,7 @@ def main():
                     f"type=bind,source={source / 'tests/runtime_mock.py'},target=/mock.py,readonly",
                     "--entrypoint",
                     "python",
-                    BASE,
+                    args.image,
                     "/mock.py",
                 ]
             )
