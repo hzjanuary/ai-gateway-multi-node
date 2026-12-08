@@ -1,0 +1,82 @@
+name: Attest two tested Gateway container archives
+on:
+  workflow_dispatch:
+    inputs:
+      signer_commit:
+        description: Reviewed and CI-verified workflow-only main commit
+        required: true
+        type: string
+      approve_public_archive_metadata:
+        description: Owner authorizes public attestation of the exact two archives
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: gateway-archive-attestation-48015147935
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+env:
+  REVIEWED_SIGNER: ${{ inputs.signer_commit }}
+  PREDICATE_TYPE: https://github.com/hzjanuary/ai-gateway-multi-node/attestation/verified-container-archive/v1
+jobs:
+  preflight:
+    if: github.repository == 'hzjanuary/ai-gateway-multi-node' && github.repository_id == '1177380861' && github.repository_owner_id == '155146535' && github.actor == 'hzjanuary' && github.triggering_actor == 'hzjanuary' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.approve_public_archive_metadata
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [headless, ui]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ matrix.lane }}
+        run: bash scripts/gateway-archive-attestation/verify.sh preflight
+  sign:
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [headless, ui]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: exact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ matrix.lane }}
+        run: bash scripts/gateway-archive-attestation/verify.sh prepare
+      - id: signature
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.exact.outputs.subject }}
+          subject-digest: ${{ steps.exact.outputs.digest }}
+          predicate-type: ${{ env.PREDICATE_TYPE }}
+          predicate-path: ${{ steps.exact.outputs.predicate }}
+          push-to-registry: false
+          create-storage-record: false
+          show-summary: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ matrix.lane }}
+          ARCHIVE: ${{ steps.exact.outputs.archive }}
+          PREDICATE: ${{ steps.exact.outputs.predicate }}
+        run: bash scripts/gateway-archive-attestation/verify.sh verify-signature
