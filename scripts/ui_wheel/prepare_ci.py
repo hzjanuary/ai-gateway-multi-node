@@ -109,6 +109,14 @@ def provision(area, manifest):
     return node, py, yarn, uv
 
 
+def clean_stage_destination(root: Path) -> Path:
+    # Git omits empty directories. Create a new private parent in the clean
+    # checkout and reject any pre-existing path (including symlinks).
+    parent = root / "vendor"
+    parent.mkdir(mode=0o700)
+    return parent / "gateway-ui"
+
+
 def main():
     os.umask(0o077)
     demand(os.getuid() != 0 and platform.machine() == "x86_64", "amd64 nonroot worker required")
@@ -152,7 +160,7 @@ def main():
             str(area / "yarn-cache"),
         ]
         run([*tool_args, "--work", str(area / "seed"), "--prime-cache"], env, 450)
-        root = ROOT.parents[1]
+        stage_dir = clean_stage_destination(ROOT.parents[1])
         work = area / "offline-build"
         ns = os.readlink("/proc/self/ns/net")
         isolated = [
@@ -181,7 +189,7 @@ def main():
             "--work",
             str(work),
             "--stage",
-            str(root / "vendor/gateway-ui"),
+            str(stage_dir),
         ]
         run(isolated, env, 450)
 
