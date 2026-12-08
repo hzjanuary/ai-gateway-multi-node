@@ -30,8 +30,8 @@ services:
     profiles: [ui]
     build:
       context: .
+      target: runtime-ui
       args:
-        INSTALL_UI: "true"
         SOURCE_REVISION: ${SOURCE_REVISION:-uncommitted}
     image: inference-gateway:ui-local
     command: ["ui", "chat", "--host", "0.0.0.0"]
@@ -53,8 +53,8 @@ services:
     profiles: [admin]
     build:
       context: .
+      target: runtime-ui
       args:
-        INSTALL_UI: "true"
         SOURCE_REVISION: ${SOURCE_REVISION:-uncommitted}
     image: inference-gateway:ui-local
     command: ["ui", "admin", "--host", "0.0.0.0"]

@@ -54,12 +54,14 @@ project name changed; no configuration migration is needed. See
 ```sh
 git clone https://github.com/hzjanuary/ai-gateway-multi-node.git
 cd ai-gateway-multi-node
-uv sync --locked --no-dev
-uv run --no-dev gateway config init --admin
-uv run --no-dev gateway doctor
-uv run --no-dev gateway provider list
-uv run --no-dev gateway provider test-metadata
-uv run --no-dev gateway serve
+python -m venv .venv-headless
+. .venv-headless/bin/activate
+python -m pip install --require-hashes --no-deps --only-binary=:all: -r requirements.txt
+python -m gateway.cli config init --admin
+python -m gateway.cli doctor
+python -m gateway.cli provider list
+python -m gateway.cli provider test-metadata
+python -m gateway.cli serve
 ```
 
 `config init` explicitly generates separate inference/admin tokens into private
@@ -114,12 +116,12 @@ The CLI reads prompts from stdin or a file and tokens from private files, keepin
 credentials out of shell history/process arguments:
 
 ```sh
-printf '%s' 'Explain inference gateways' | uv run --no-dev gateway request \
+printf '%s' 'Explain inference gateways' | python -m gateway.cli request \
   --provider local-ollama --max-tokens 128
-printf '%s' 'Explain inference gateways' | uv run --no-dev gateway request \
+printf '%s' 'Explain inference gateways' | python -m gateway.cli request \
   --provider local-ollama --max-tokens 128 --stream
-uv run --no-dev gateway metrics
-uv run --no-dev gateway reset --confirm
+python -m gateway.cli metrics
+python -m gateway.cli reset --confirm
 ```
 
 Only `request` generates content. Doctor, list and test-metadata perform **zero
@@ -182,7 +184,9 @@ user context, never privileged system instructions or a guarantee of correctness
 This is not persistent document RAG. Offline tests substitute a local HTTP search
 response and do not perform internet searches.
 
-Optional Streamlit UI:
+Optional Streamlit UI (staged source preview):
+
+The UI uses an exact locally built Streamlit wheel. Follow `scripts/ui_wheel/BUILD-LOCAL.md` and run the wheel admission check before invoking `uv` or the UI Docker profiles. The normal headless Docker target does not require a UI wheel.
 
 ```sh
 uv sync --locked --extra ui
@@ -198,7 +202,7 @@ expose Streamlit directly to the internet. Disable UI telemetry (CLI does this).
 ## Docker / Compose
 
 ```sh
-uv run gateway --config-dir .local/private config init --admin
+python -m gateway.cli --config-dir .local/private config init --admin
 # Match the private file owner; do not run the services as root.
 export GATEWAY_UID="$(id -u)" GATEWAY_GID="$(id -g)"
 export SOURCE_REVISION="$(git rev-parse HEAD)"
@@ -225,6 +229,8 @@ and add network egress policy. Proxy headers and wildcard CORS are disabled.
 See [security model](docs/security-model.md).
 
 ## Development and release verification
+
+Admit the verified UI wheel first for full quality, even when exercising the headless image. The headless Docker build itself is independent.
 
 ```sh
 uv sync --locked --extra ui

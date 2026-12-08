@@ -13,14 +13,19 @@ FROM runtime-deps AS dependency-tools
 RUN dnf --releasever=2023.12.20261204 --setopt=amazonlinux.gpgcheck=1 --setopt=amazonlinux.repo_gpgcheck=1 --setopt=amazonlinux.skip_if_unavailable=0 --setopt=install_weak_deps=0 -y install python3.13-pip && \
     dnf clean all
 
-FROM dependency-tools AS dependencies
-ARG INSTALL_UI=false
+FROM dependency-tools AS dependencies-headless
 WORKDIR /build
-COPY requirements.txt requirements-ui.txt ./
-RUN case "$INSTALL_UI" in true) req=requirements-ui.txt;; false) req=requirements.txt;; *) exit 1;; esac && \
-    python -m pip install --no-cache-dir --no-deps --require-hashes --only-binary=:all: --no-compile --target=/opt/packages -r "$req"
+COPY requirements.txt ./
+RUN umask 022 && python -m pip install --no-cache-dir --no-deps --require-hashes --only-binary=:all: --no-compile --target=/opt/packages -r requirements.txt
 
-FROM runtime-deps AS runtime
+FROM dependency-tools AS dependencies-ui
+WORKDIR /build
+COPY requirements-ui.registry.txt requirements-ui.wheel.txt ./
+RUN umask 022 && python -m pip install --no-cache-dir --no-deps --require-hashes --only-binary=:all: --no-compile --target=/opt/packages -r requirements-ui.registry.txt
+COPY vendor/gateway-ui/streamlit-1.66.1+gateway.local1-py3-none-any.whl vendor/gateway-ui/streamlit-1.66.1+gateway.local1-py3-none-any.whl
+RUN --network=none umask 022 && python -m pip install --no-index --no-cache-dir --no-deps --require-hashes --only-binary=:all: --no-compile --target=/opt/packages -r requirements-ui.wheel.txt
+
+FROM runtime-deps AS runtime-base
 ARG SOURCE_REVISION=uncommitted
 LABEL org.opencontainers.image.title="AI Gateway Multi-Node" \
       org.opencontainers.image.description="Self-hosted FastAPI inference routing with bounded Cloudflare Workers AI and Ollama fallback" \
@@ -37,7 +42,6 @@ RUN python -c 'import importlib.util; assert importlib.util.find_spec("pip") is 
 WORKDIR /app
 ENV PYTHONPATH=/opt/packages:/app PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     HOME=/home/gateway GATEWAY_CONFIG_DIR=/var/lib/gateway
-COPY --from=dependencies /opt/packages /opt/packages
 COPY gateway /app/gateway
 COPY LICENSE NOTICE /app/
 COPY licenses /app/third-party-licenses
@@ -48,3 +52,11 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
 ENTRYPOINT ["gateway"]
 CMD ["serve"]
+
+FROM runtime-base AS runtime-ui
+COPY --from=dependencies-ui /opt/packages /opt/packages
+
+FROM runtime-base AS runtime-headless
+COPY --from=dependencies-headless /opt/packages /opt/packages
+ARG INSTALL_UI=false
+RUN test "$INSTALL_UI" = false || (printf '%s\n' 'Use --target runtime-ui and supply the verified wheel' >&2; exit 1)
