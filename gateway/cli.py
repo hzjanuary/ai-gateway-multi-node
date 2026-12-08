@@ -3,8 +3,12 @@
 import argparse
 import json
 import logging
+import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import httpx
 
@@ -50,6 +54,26 @@ def parser() -> argparse.ArgumentParser:
     return root
 
 
+@contextmanager
+def _streamlit_home() -> Iterator[None]:
+    """Keep readable operator HOME; isolate UI state for another container UID."""
+    home = Path.home()
+    if home.is_dir() and os.access(home, os.R_OK | os.X_OK):
+        yield
+        return
+
+    original = os.environ.get("HOME")
+    with TemporaryDirectory(prefix="gateway-ui-home-") as private_home:
+        os.environ["HOME"] = private_home
+        try:
+            yield
+        finally:
+            if original is None:
+                os.environ.pop("HOME", None)
+            else:
+                os.environ["HOME"] = original
+
+
 def run(args: argparse.Namespace) -> int:
     directory = args.config_dir or config_dir()
     if args.command == "config":
@@ -93,33 +117,33 @@ def run(args: argparse.Namespace) -> int:
     if args.command == "ui":
         if args.role == "admin" and not settings.admin_hash:
             raise ConfigError("Admin UI disabled: no private admin hash")
-        try:
-            from streamlit.web import cli as streamlit_cli
-        except ImportError as exc:
-            raise ConfigError("Install the locked ui extra first") from exc
-        entry = Path(__file__).with_name("ui.py")
-        import os
-
-        os.environ["GATEWAY_UI_ROLE"] = args.role
-        os.environ["GATEWAY_CONFIG_DIR"] = str(directory)
-        sys.argv = [
-            "streamlit",
-            "run",
-            str(entry),
-            "--server.address",
-            args.host,
-            "--server.port",
-            str(args.port or (8502 if args.role == "admin" else 8501)),
-            "--server.headless",
-            "true",
-            "--global.developmentMode",
-            "false",
-            "--server.fileWatcherType",
-            "none",
-            "--browser.gatherUsageStats",
-            "false",
-        ]
-        streamlit_cli.main()
+        # Streamlit resolves credential/config paths on import and during startup.
+        with _streamlit_home():
+            try:
+                from streamlit.web import cli as streamlit_cli
+            except ImportError as exc:
+                raise ConfigError("Install the locked ui extra first") from exc
+            entry = Path(__file__).with_name("ui.py")
+            os.environ["GATEWAY_UI_ROLE"] = args.role
+            os.environ["GATEWAY_CONFIG_DIR"] = str(directory)
+            sys.argv = [
+                "streamlit",
+                "run",
+                str(entry),
+                "--server.address",
+                args.host,
+                "--server.port",
+                str(args.port or (8502 if args.role == "admin" else 8501)),
+                "--server.headless",
+                "true",
+                "--global.developmentMode",
+                "false",
+                "--server.fileWatcherType",
+                "none",
+                "--browser.gatherUsageStats",
+                "false",
+            ]
+            streamlit_cli.main()
         return 0
     role = "inference" if args.command == "request" else "admin"
     token = private_read(args.token_file or directory / f"{role}.token").strip()
