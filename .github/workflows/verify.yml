@@ -1,8 +1,15 @@
 name: AI Gateway Multi-Node — verify source and image independently
 on:
+  workflow_dispatch:
+    inputs:
+      retain_verified_images:
+        description: Retain verified image archives locally in Actions for release review; does not push images.
+        type: boolean
+        required: false
+        default: false
   pull_request:
   push:
-    branches: [main, feat/spec-001-oss-inference-gateway, chore/rebrand-ai-gateway-multi-node]
+    branches: [main, feat/spec-001-oss-inference-gateway, chore/rebrand-ai-gateway-multi-node, fix/al2023-image-release]
 permissions:
   contents: read
 concurrency:
@@ -36,7 +43,11 @@ jobs:
         if: always()
         with:
           name: source-evidence-${{ matrix.python }}
-          path: .local/verification/
+          include-hidden-files: true
+          path: |
+            .local/verification/*.json
+            .local/verification/*.xml
+            .local/verification/*.txt
   image:
     runs-on: ubuntu-24.04
     strategy:
@@ -61,12 +72,38 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
         run: uv run python scripts/security_gates.py --image gateway-ci:$VARIANT
+      - name: Check raw image report is safe to retain
+        id: raw-report
+        if: always()
+        run: |
+          if jq -e '.["image-scan"].exit_code == 0 and .image_findings.secrets == 0' .local/verification/security-summary.json >/dev/null 2>&1; then
+            echo 'keep=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Retain complete Trivy report when no secrets were detected
+        if: always() && steps.raw-report.outputs.keep == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: raw-image-report-${{ matrix.variant }}
+          path: .local/verification/image-scan.json
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Retain verified image archive for manual review
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.retain_verified_images }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: verified-image-${{ matrix.variant }}
+          path: .local/verification/image.tar
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: image-evidence-${{ matrix.variant }}
+          include-hidden-files: true
           path: |
             .local/verification/*.json
             .local/verification/*.xml
             .local/verification/*.txt
             .local/verification/source-*.tar
+            !.local/verification/image-scan.json

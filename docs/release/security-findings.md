@@ -1,5 +1,30 @@
 # Security findings and independent release decisions
 
+## 2026-12-08 remediation candidate (local; release still NO-GO)
+
+- Headless and UI Python advisory gates each found CVE-2026-126360 in
+  `opentelemetry-api 1.45.1`. Upgraded only that locked package to 1.45.2
+  using uv 0.6.5 and re-exported both hash-checked requirements files. Both
+  `pip-audit` checks now report no known vulnerabilities. See the
+  [upstream advisory](https://github.com/open-telemetry/opentelemetry-python/security/advisories/GHSA-mf5v-w3w3-f6cg).
+- Trivy 0.76.1 compared the actual official linux/amd64 **base images**, using
+  one database (2026-12-07T13:03:22Z). The older pinned Python base shows 57
+  Debian HIGH findings versus 54 in the refreshed Debian 13.8 base, with 0
+  CRITICAL in both. Those measurements are not final-image results. The
+  refreshed base omits three old fixable HIGH rows for APT and zlib; the
+  Dockerfile now also requires the stable Debian security fixes for
+  [OpenSSL CVE-2026-107494](https://security-tracker.debian.org/tracker/CVE-2026-107494),
+  [OpenSSL CVE-2026-124709](https://security-tracker.debian.org/tracker/CVE-2026-124709),
+  and [Zstandard CVE-2026-124851](https://security-tracker.debian.org/tracker/CVE-2026-124851)
+  on the runtime stage. Base images remain digest-pinned. Unfixed findings
+  must still be reported by the existing image gate.
+- A possible switch to a shell-free Debian Python image was not included:
+  the scanned alternative still reports 38 HIGH without published stable
+  fixes for those rows and requires separate runtime and ABI verification.
+- Historical image, SBOM and license reports below remain snapshots of their
+  original builds. Pending an actual rebuild and scan of **both** final
+  variants, do not reinterpret the historical NO-GO image decision as PASS.
+
 Final remote update 2026-10-29: feature 4bde829 and synthetic PR merge 47809f3
 each execute real headless/UI scans on GitHub's default bridge network using the
 same official GHCR schema-2 DB. All four scanners and SBOMs complete; aggregate
