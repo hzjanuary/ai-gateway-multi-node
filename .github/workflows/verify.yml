@@ -77,6 +77,12 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
         run: uv run python scripts/security_gates.py --image gateway-ci:$VARIANT
+      - name: Native Compose and Chromium user flow (isolated)
+        if: matrix.variant == 'ui'
+        run: |
+          bash tests/native_compose/verify.sh \
+            vendor/gateway-ui/streamlit-1.66.1+gateway.local1-py3-none-any.whl \
+            .local/verification/native-compose-browser.json
       - name: Check raw image report is safe to retain
         id: raw-report
         if: always()

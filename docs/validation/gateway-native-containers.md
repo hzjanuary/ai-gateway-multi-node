@@ -1,6 +1,6 @@
 # Independent Docker Compose and Chromium verification plan
 
-Status: proposed hosted test stage, not implemented in this patch and not passed. Independent wheel reproduction, local Podman smokes and existing Docker/Compose configuration checks are not substitutes.
+Status: the native Compose and Chromium stage runs in the UI verification lane; a fresh pass for the exact release candidate is required. Independent wheel reproduction, local Podman smokes and static Compose checks are not substitutes.
 
 ## One bounded hosted job
 
@@ -12,4 +12,4 @@ Use an ordinary standard Linux GitHub-hosted runner and read-only workflow permi
 4. Provision a reviewed exact official Playwright image digest and matching pinned Playwright package before initializing browser automation. Browser runner must be a constrained separate container on that same internal network, not an existing desktop profile. Test ordinary rendered chat and admin paths by accessible roles/labels, including the expected synthetic chat response, sign-in and the normal post-sign-in view. Reject unexpected browser origins and separately verify the expected runtime asset digest. No loading arbitrary untrusted pages, vulnerability-reproduction payloads, debug trace, screenshot or real user data. Bound browser launch, navigation and total test times.
 5. In a cleanup handler, bring down the uniquely named Compose project and remove only its fixture directory, browser probe and aliases. Verify no labelled containers or networks remain. Retain sanitized JSON booleans and source/image digests, not raw images/source archives, credentials, browser traces or screenshots.
 
-Required before a release: implement and independently review the fixture and browser runner pins, then actually execute and review the native workflow. A Chromium launcher with no underlying browser, a linter or a static route response cannot count as browser evidence.
+Required before a release: review the version-pinned fixture and the native workflow's evidence for the exact candidate. A Chromium launcher with no underlying browser, a linter or a static route response cannot count as browser evidence.
