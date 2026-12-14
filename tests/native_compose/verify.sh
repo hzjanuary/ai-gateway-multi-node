@@ -154,7 +154,32 @@ print(json.dumps({"tokens": tokens, "modules": modules}))
 PY
 }
 compose_check() {
-  "${compose[@]}" up --no-build --pull never --wait --wait-timeout 60 >&2
+  if ! "${compose[@]}" up --no-build --pull never --wait --wait-timeout 60 >&2; then
+    local target
+    for target in backend chat-ui admin-ui model-fixture; do
+      printf 'Compose service diagnostic for %s:\n' "$target" >&2
+      "${compose[@]}" logs --no-color --tail 100 "$target" 2>&1 | python -c '
+import sys
+log = sys.stdin.read()
+signatures = {
+    "configured_error": "Gateway command failed",
+    "address_in_use": "address already in use",
+    "startup_exception": "Application startup failed",
+    "missing_module": "ModuleNotFoundError",
+    "missing_file": "FileNotFoundError",
+    "permission_error": "PermissionError",
+    "configuration_parse": "ValidationError",
+    "startup_completed": "Application startup complete",
+    "router_running": "Uvicorn running",
+    "readonly_filesystem": "Read-only file system",
+    "unknown_cli": "unrecognized arguments",
+    "syntax_error": "SyntaxError",
+}
+print(",".join(k for k, v in signatures.items() if v in log) or "no-known-error")
+' >&2
+    done
+    return 1
+  fi
   local service actual image network
   for service in backend chat-ui admin-ui model-fixture; do
     image=$headless_id
@@ -176,11 +201,12 @@ compose_check() {
 # Fixture writes complete before Compose startup; shell process substitution passes only private stdin.
 input=$(fixture)
 mkdir -p "$(dirname "$out")"
-printf '%s' "$input" | compose_check | python -c '
+printf '%s' "$input" | compose_check > "$work/browser-result.json"
+python -c '
 import json, sys
 x=json.load(sys.stdin)
 assert x["chat"] and x["admin"] and x["verified_asset_digests"]
 x.update(source_commit=sys.argv[1], headless_config=sys.argv[2], ui_config=sys.argv[3], browser_image=sys.argv[4])
 print(json.dumps(x, indent=2))
-' "$sha" "$headless_id" "$ui_id" "$browser" > "$out"
+' "$sha" "$headless_id" "$ui_id" "$browser" < "$work/browser-result.json" > "$out"
 unset input
