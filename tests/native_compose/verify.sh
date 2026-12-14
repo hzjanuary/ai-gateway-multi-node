@@ -30,6 +30,7 @@ mkdir -m 700 "$work/source" "$work/backend-state" "$work/admin-state"
 mkdir -m 755 "$work/browser"
 git archive --format=tar "$sha" | tar -xf - -C "$work/source"
 test ! -e "$work/source/vendor/gateway-ui"
+install -m 644 "$work/source/tests/runtime_mock.py" "$work/model-fixture.py"
 docker build --target runtime-headless --build-arg "SOURCE_REVISION=$sha" -t "$headless" "$work/source"
 headless_id=$(docker image inspect -f '{{.Id}}' "$headless")
 ui_id=$(docker image inspect -f '{{.Id}}' "$ui")
@@ -80,9 +81,14 @@ services:
     pids_limit: 32
     mem_limit: 128m
     cpus: 1
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 11434), timeout=2).close()"]
+      interval: 1s
+      timeout: 2s
+      retries: 10
     volumes:
       - type: bind
-        source: $work/source/tests/runtime_mock.py
+        source: $work/model-fixture.py
         target: /fixture.py
         read_only: true
         bind:
@@ -112,7 +118,7 @@ for name, s in c["services"].items():
     assert 0 < Decimal(str(s["cpus"])) <= 2
     assert set(s["networks"]) == {"default"}
     expected = {"backend": sys.argv[3] + "/backend-state", "admin-ui": sys.argv[3] + "/admin-state",
-                "model-fixture": sys.argv[3] + "/source/tests/runtime_mock.py"}.get(name)
+                "model-fixture": sys.argv[3] + "/model-fixture.py"}.get(name)
     mounts = s.get("volumes", [])
     assert len(mounts) == bool(expected)
     assert all(m["read_only"] and m["type"] == "bind" and m["source"] == expected for m in mounts)
