@@ -11,15 +11,17 @@ credential, paid call, web search or dashboard is enabled by installation.
 
 [Repository](https://github.com/hzjanuary/ai-gateway-multi-node) ·
 [v0.1.0 source preview](https://github.com/hzjanuary/ai-gateway-multi-node/releases/tag/v0.1.0) ·
+[v0.1.1 source candidate](docs/release/v0.1.1-source-preview.md) ·
 [Documentation](docs/architecture.md) · [Contributing](CONTRIBUTING.md) ·
 [Issues](https://github.com/hzjanuary/ai-gateway-multi-node/issues) · [Security](SECURITY.md)
 
 ## Security Notice — Review Before Self-Hosting
 
 This is an **early open-source preview for development, experimentation and
-self-hosting**. The original v0.1.0 Debian Docker images had unresolved OS
-vulnerabilities, including **44 HIGH findings**. Docker image-security approval
-remains **FAIL**; source-only publication is a separate owner decision.
+self-hosting**. The original v0.1.0 Debian image security gate **failed**, with
+**44 HIGH findings**. That evidence remains part of the historical release.
+The v0.1.1 source candidate uses a newer, pinned Amazon Linux 2023 build path;
+a successful scan of a candidate does not approve or publish a registry image.
 
 Before deployment, operators must independently review security, provider data
 policies, credentials, dependency updates, network exposure and their container
@@ -28,8 +30,8 @@ approval or availability SLA**.
 
 Real Cloudflare Workers AI/Ollama inference has **not been live-verified under
 GW-20**, which remains **BLOCKED**. Offline loopback integration tests do not
-substitute for genuine model execution. Successful Python source jobs do not mean
-the entire CI workflow passed: image-security jobs retain their failed results.
+substitute for genuine model execution. Source, image security, and live
+acceptance are separate; historical failed checks stay recorded.
 
 Read the [security findings](docs/release/security-findings.md),
 [verification report](docs/release/verification.md), [security policy](SECURITY.md)
@@ -43,7 +45,8 @@ Source readiness and image security approval are independent. No availability SL
 
 ## Local installation
 
-Python 3.12 or 3.13 recommended; the release image targets Linux amd64/Python 3.13.
+Python 3.12 or 3.13 is recommended. The container build targets Linux amd64
+and Python 3.13; no prebuilt image is supplied by the source preview.
 Dependencies are version locked with hashes; `uv.lock` is authoritative.
 
 The distribution name `oss-inference-gateway`, Python module `gateway`, CLI command

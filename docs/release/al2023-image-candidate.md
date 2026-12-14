@@ -3,7 +3,7 @@
 This is a container remediation candidate, not a publication receipt or
 production approval. The existing v0.1.0 source-only pre-release and its
 historical failed Debian image scans are unchanged. The installed base is the
-vendor's Amazon Linux 2023 minimal release 2023.12.20261204.0 for linux/amd64,
+vendor's Amazon Linux 2023 minimal release 2023.12.20261210.0 for linux/amd64,
 with a digest-pinned manifest, AWS package and repository signing, a retained
 RPM database, and the exact CPython 3.13.18 RPM and libraries from
 [ALAS2023-2026-3561](https://alas.aws.amazon.com/AL2023/ALAS2023-2026-3561.html).
@@ -22,13 +22,12 @@ replace PyArrow's overall Apache-2.0 license. Keep the original complete LICENSE
 and NOTICE and the raw Trivy WTFPL match unchanged. The license-category
 classification is not a vulnerability result or a scanner waiver.
 
-AWS still lists two Medium Expat vulnerabilities as awaiting fixes:
-[CVE-2026-77214](https://explore.alas.aws.amazon.com/CVE-2026-77214.html)
-and [CVE-2026-102633](https://explore.alas.aws.amazon.com/CVE-2026-102633.html).
-They were absent from the native local experimental scan, not resolved. Advise
-users of these pending vendor patches. Continue checking AWS advisories and
-refresh this pinned release when a signed fix is available. A scan with no
-HIGH/CRITICAL vulnerability rows is not a claim of no known vulnerabilities.
+The December 4 snapshot preceded AWS's signed Expat update. This candidate
+pins `expat-2.11.0-1.amzn2023.0.1` from
+[ALAS2023-2026-3614](https://alas.aws.amazon.com/AL2023/ALAS2023-2026-3614.html),
+which lists both previously pending Expat advisories. Native verification must
+check the installed RPM and the library loaded by Python. A scan without findings
+does not guarantee the absence of all vulnerabilities.
 Live-provider acceptance stays blocked; no SLA or production readiness claim.
 
 ## Required verification and distribution
@@ -43,10 +42,11 @@ Live-provider acceptance stays blocked; no SLA or production readiness claim.
    Check genuine branch push and PR runs, including the existing protected
    `source` context. It fails unless both complete matrices succeed. Follow repository rules and required
    reviewer decisions, then verify the exact main SHA and release artifacts
-   again after a normal merge. From the verified main SHA, a manual verify
-   run with `retain_verified_images` can preserve tested archives for three
-   days. This action does not publish anything. Verify each archive SHA-256
-   against its security summary before transferring it.
+   again after a normal merge. The source-preview workflow retains scan evidence,
+   not full image archives. For a separate image campaign, review a new retention
+   and signing path for the exact verified main source and both variants. The
+   historical archive-attestation workflow is pinned to older artifacts and must
+   not be used for the newer image build.
 3. Inspect package visibility/access, signing or attestation requirements and
    existing tags. Proposed namespace: `ghcr.io/hzjanuary/ai-gateway-multi-node`,
    with separate versioned headless and UI tags. Do not re-use or retarget an
