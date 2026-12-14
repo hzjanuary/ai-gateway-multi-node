@@ -28,7 +28,9 @@ trap cleanup EXIT
 
 mkdir -m 700 "$work/source" "$work/backend-state" "$work/admin-state"
 mkdir -m 755 "$work/browser"
-git archive --format=tar "$sha" | tar -xf - -C "$work/source"
+# Only public tracked files go into the build context. Keep their Git read bits
+# for the container's non-root user while all synthetic state keeps umask 077.
+git -c tar.umask=0022 archive --format=tar "$sha" | (umask 022; tar -xf - -C "$work/source")
 test ! -e "$work/source/vendor/gateway-ui"
 install -m 644 "$work/source/tests/runtime_mock.py" "$work/model-fixture.py"
 docker build --target runtime-headless --build-arg "SOURCE_REVISION=$sha" -t "$headless" "$work/source"
@@ -38,7 +40,7 @@ for image in "$headless" "$ui"; do
   test "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" = "$sha"
 done
 docker run --rm --network none --entrypoint python "$headless" \
-  -c 'import importlib.util; assert importlib.util.find_spec("streamlit") is None'
+  -c 'import gateway, importlib.util; assert importlib.util.find_spec("streamlit") is None'
 
 # Microsoft publishes matching pinned browser image + PyPI wheel. No package install hooks.
 driver="$work/playwright.whl"
