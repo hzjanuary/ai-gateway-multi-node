@@ -92,7 +92,14 @@ networks:
     internal: true
 EOF
 "${compose[@]}" config --format json | python -c '
-import json, sys
+import json, re, sys
+from decimal import Decimal
+
+def byte_limit(value):
+    m = re.fullmatch(r"(\d+)([bkmg]?)", str(value).lower())
+    assert m, "Unrecognized Compose memory limit"
+    return int(m[1]) * {"": 1, "b": 1, "k": 1024, "m": 1048576, "g": 1073741824}[m[2]]
+
 c = json.load(sys.stdin)
 assert set(c["services"]) == {"backend", "chat-ui", "admin-ui", "model-fixture"}
 assert set(c["networks"]) == {"default"} and c["networks"]["default"]["internal"]
@@ -101,7 +108,8 @@ for name, s in c["services"].items():
     assert not s.get("ports") and not s.get("build") and not s.get("privileged")
     assert s.get("restart", "no") == "no" and s["read_only"] and s["cap_drop"] == ["ALL"]
     assert s["security_opt"] == ["no-new-privileges:true"]
-    assert s["pids_limit"] <= 128 and s["mem_limit"] <= 1073741824
+    assert 0 < int(s["pids_limit"]) <= 128 and 0 < byte_limit(s["mem_limit"]) <= 1073741824
+    assert 0 < Decimal(str(s["cpus"])) <= 2
     assert set(s["networks"]) == {"default"}
     expected = {"backend": sys.argv[3] + "/backend-state", "admin-ui": sys.argv[3] + "/admin-state",
                 "model-fixture": sys.argv[3] + "/source/tests/runtime_mock.py"}.get(name)
