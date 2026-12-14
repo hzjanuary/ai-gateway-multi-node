@@ -178,6 +178,24 @@ def main():
             result["docker_image_id"] = image["Id"]
             result["oci_descriptor"] = image.get("Descriptor")
             result["repo_digests"] = image["RepoDigests"]
+            result["runtime_expat"] = json.loads(
+                run(
+                    [
+                        "docker",
+                        "run",
+                        "--rm",
+                        "-i",
+                        "--network",
+                        "none",
+                        "--entrypoint",
+                        "python",
+                        args.image,
+                        "-",
+                    ],
+                    stdin=(source / "scripts/verify_runtime_expat.py").read_bytes(),
+                )
+            )
+            checks["runtime_expat_is_vendor_patched_shared_library"] = True
             # No registry publish, hence local images need not have a registry RepoDigest.
             run(["docker", "network", "create", "--internal", prefix])
             network_created = True
