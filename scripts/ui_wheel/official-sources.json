@@ -1,0 +1,72 @@
+{
+  "streamlit.tar.gz": {
+    "bytes": 122129654,
+    "sha256": "bffc7906f0cc5ea78d4fae0939c028b6427a209c1c5e5e51dd4f79ac63fe1a1f",
+    "url": "https://codeload.github.com/streamlit/streamlit/tar.gz/refs/tags/1.66.1"
+  },
+  "node.tar.xz": {
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz",
+    "bytes": 32064292,
+    "sha256": "4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb"
+  },
+  "python.tar.gz": {
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-unknown-linux-gnu-install_only.tar.gz",
+    "bytes": 68214832,
+    "sha256": "ed82eead6b80ced86c75b6c7ecaa204e2dc4cb5b780eea0475f68414595afe55"
+  },
+  "yarn.tgz": {
+    "url": "https://registry.npmjs.org/@yarnpkg/cli-dist/-/cli-dist-4.13.0.tgz",
+    "bytes": 1063200,
+    "sha256": "7dce807938c446bf520799cb9d653b981c39d63618decc0736a4d06803ceb239"
+  },
+  "uv.whl": {
+    "url": "https://files.pythonhosted.org/packages/66/32/ad9944c9716360c82fb62516aca72bdeaedf7991483383f3a06734cb2cf4/uv-0.6.5-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "bytes": 16249288,
+    "sha256": "15dae245979add192c4845947da1a9141f95c19403d1c0d75019182e6882e7d4"
+  },
+  "setuptools-84.0.0-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/95/9c/c510029fc6ef33a6275cd2c5d3cecd6613dfd6aa401d57c54f1c18852ccf/setuptools-84.0.0-py3-none-any.whl",
+    "bytes": 818216,
+    "sha256": "51a52592b3b99e102b609654876bd65f19f999935166d1352678931132b0c670"
+  },
+  "wheel-0.48.0-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/2e/29/69cfbb602cd91690c55d38ba9fe53e6a7e76a6fa647bf38f19c138d25449/wheel-0.48.0-py3-none-any.whl",
+    "bytes": 33320,
+    "sha256": "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab"
+  },
+  "packaging-26.3-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/63/34/ba1c580383c9eada3711951fef0795c80b829a078d72188184bcab9dd527/packaging-26.3-py3-none-any.whl",
+    "bytes": 129956,
+    "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+  },
+  "mypy_protobuf-5.1.0-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/e8/ec/5ffcf8f5f53757e01afdece10c664e694ac60d2f17c2036811b85b842a5b/mypy_protobuf-5.1.0-py3-none-any.whl",
+    "bytes": 26313,
+    "sha256": "d7031f563f806b8bcd448a3e86768bf0994c0af5b0017b344a4fbbba4191f43c"
+  },
+  "protobuf-6.33.6-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/c4/72/02445137af02769918a93807b2b7890047c32bfb9f90371cbc12688819eb/protobuf-6.33.6-py3-none-any.whl",
+    "bytes": 170656,
+    "sha256": "77179e006c476e69bf8e8ce866640091ec42e1beb80b213c3900006ecfba6901"
+  },
+  "types_protobuf-7.35.1.20260906-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/44/4e/f63e826c68f77ef875506d72f225918800346545ee99847bc28f3394f18d/types_protobuf-7.35.1.20260906-py3-none-any.whl",
+    "bytes": 86419,
+    "sha256": "5155e48569e0dabff303fdf578db96cd31ea9a4a63b18018a4ceac6b0ae17462"
+  },
+  "protoc.zip": {
+    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip",
+    "bytes": 3173150,
+    "sha256": "a7be2928c0454f132c599e25b79b7ad1b57663f2337d7f7e468a1d59b98ec1b0"
+  },
+  "rsync.deb": {
+    "url": "https://deb.debian.org/debian/pool/main/r/rsync/rsync_3.5.0+ds1-0+deb13u2_amd64.deb",
+    "bytes": 502168,
+    "sha256": "ae4136280d73f307f0908d9aa8e0f05d94b9ad8c35124ba9b83cb994c2f337e8"
+  },
+  "libpopt0.deb": {
+    "url": "https://deb.debian.org/debian/pool/main/p/popt/libpopt0_1.19+dfsg-2_amd64.deb",
+    "bytes": 43844,
+    "sha256": "07f649b706852af937654295697dcfc7858f3295718ec18681dce1704663e4f2"
+  }
+}

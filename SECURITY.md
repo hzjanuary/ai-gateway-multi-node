@@ -5,7 +5,15 @@ Use its [Security page](https://github.com/hzjanuary/ai-gateway-multi-node/secur
 to find the reporting facilities described below. The rename does not change
 provider privacy/billing boundaries, release evidence or security approval.
 
-## v0.1.0 source-preview limitations
+## Source-preview limitations
+
+The [v0.1.1 source candidate](docs/release/v0.1.1-source-preview.md) does not
+include a published image, wheel, or live-provider approval. Its audited
+Linux/amd64 AL2023 candidate is separate from the historical Debian evidence.
+Only the exact archived or pulled image and its own checks can establish a
+registry image's status.
+
+### Historical v0.1.0 decision
 
 This early preview is intended for development, experimentation and self-hosting.
 The owner authorizes source-only publication despite the disclosed Debian OS
@@ -27,7 +35,7 @@ download, managed hosting or remote deployment is supplied.
 The [owner publication decision](docs/release/source-preview-decision.md) is
 separate from image security signoff. [Maintenance backlog](docs/release/maintenance-backlog.md)
 retains unfinished live, OS and license review work. No scan exception, VEX,
-suppression or fabricated live evidence is introduced by this release.
+suppression or fabricated live evidence was introduced by that release.
 
 0.1 source preview is the only maintained line. It has no production/SLA claim.
 Before deployment consult docs/release/verification.md for separate source, image

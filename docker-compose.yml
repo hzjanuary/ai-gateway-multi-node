@@ -30,14 +30,16 @@ services:
     profiles: [ui]
     build:
       context: .
+      target: runtime-ui
       args:
-        INSTALL_UI: "true"
         SOURCE_REVISION: ${SOURCE_REVISION:-uncommitted}
     image: inference-gateway:ui-local
     command: ["ui", "chat", "--host", "0.0.0.0"]
     ports: ["127.0.0.1:8501:8501"]
     environment:
       BACKEND_URL: http://backend:8000
+      # Chat has no settings or secrets; use a path traversable by arbitrary host UIDs.
+      GATEWAY_CONFIG_DIR: /tmp/gateway-chat-config
     user: "${GATEWAY_UID:-10001}:${GATEWAY_GID:-10001}"
     read_only: true
     cap_drop: [ALL]
@@ -53,8 +55,8 @@ services:
     profiles: [admin]
     build:
       context: .
+      target: runtime-ui
       args:
-        INSTALL_UI: "true"
         SOURCE_REVISION: ${SOURCE_REVISION:-uncommitted}
     image: inference-gateway:ui-local
     command: ["ui", "admin", "--host", "0.0.0.0"]

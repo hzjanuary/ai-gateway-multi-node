@@ -1,0 +1,2 @@
+./vendor/gateway-ui/streamlit-1.66.1+gateway.local1-py3-none-any.whl \
+    --hash=sha256:a99ef5f8dcb1e738ad37d88a7f6b68ca39e656915ccd25073c2ed8b91bb3b16a

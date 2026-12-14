@@ -119,3 +119,7 @@ models/
 
 # Public scanner implementation; no secret values.
 !scripts/secret_gate.py
+
+# Generated, hash-verified local UI wheel; never commit raw build output.
+/vendor/gateway-ui/
+.venv-headless/

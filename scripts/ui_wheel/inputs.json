@@ -1,0 +1,116 @@
+{
+  "builder": {
+    "node": {
+      "bytes": 126891984,
+      "sha256": "a7ec1b37e6ff9d187e4198c5b6df9a4eb1c74dd31804fb3bac55cc4ceca1ac01",
+      "version": "v24.22.3"
+    },
+    "python": {
+      "bytes": 68215040,
+      "sha256": "0813e4bc6c3c7b3456e20c3852cd0be6be17375997ed2e759e5e3eace9314ee0",
+      "version": "3.12.16"
+    },
+    "source_date_epoch": 1796688000,
+    "uv": {
+      "bytes": 39449840,
+      "sha256": "0c87cf331253500ce7da6913e70d9bfbfad671618aa9395db2186ce32ce8f179",
+      "version": "0.6.5"
+    },
+    "yarn_js": {
+      "bytes": 3004059,
+      "sha256": "730e0619753d39754c9e7613c7e57f084ea18b3244f5ba9a5a60bd3da048450b",
+      "version": "4.13.0"
+    }
+  },
+  "original_yarn_lock_sha256": "93ae2859652ae289c2f614ff65e2adbb91bef1ed1d1974dc8071938876175004",
+  "patched_yarn_lock_sha256": "11d40791b4d8c8a9a59a2cdafb52b0e03ce932212c1960aeb8cd551bed7f630d",
+  "schema": 1,
+  "scope": "Verified source-build inputs; candidate wheel admission does not authorize distribution.",
+  "source": {
+    "bytes": 122014241,
+    "git": "ca6718b7d3d788c31c97d1bc9144fd8388168f57",
+    "root": "streamlit-1.66.1",
+    "sha256": "d98aabbde4a157ee00af7aa5146151ae6a8681120f07bfdcf2829cfe6179c176",
+    "tar_entry_count": 10597,
+    "tar_unpacked_member_bytes": 154053534,
+    "tar": {
+      "bytes": 162078720,
+      "sha256": "634acd4dfb73aa94b77e066210d64d204511009c6a2dfc09ae6acf5d0b7e5fa3"
+    },
+    "codeload": {
+      "bytes": 122129654,
+      "sha256": "bffc7906f0cc5ea78d4fae0939c028b6427a209c1c5e5e51dd4f79ac63fe1a1f"
+    }
+  },
+  "tracked_inputs": {
+    "GATEWAY-MODIFICATIONS": {
+      "bytes": 623,
+      "sha256": "a4026444096fae3df1d6dc452dee412f83a6bcb688d183f3f91028ced83f5056"
+    },
+    "inspect_ui_wheel.py": {
+      "bytes": 3543,
+      "sha256": "3a4a3019d0fade667a2e559ea784297b8e2576b11efa4f9ecf521d5260583918"
+    },
+    "source.patch": {
+      "bytes": 66479,
+      "sha256": "926ab75b535fae674edff9ab668c83a295a26e28da89feed7c314fb291b8fb0b"
+    },
+    "yarn.patch": {
+      "bytes": 5886,
+      "sha256": "11d87c782924740c20fbbd176dd554eec3131e4eb5f844a0a18b9441bc881c39"
+    }
+  },
+  "upstream_audit_requirements_sha256": "64e02be3b5c2f5770b3e1166e0920ca6b0da1fb04015f0809578a047ecbdbab4",
+  "wheel": {
+    "bytes": 9865454,
+    "filename": "streamlit-1.66.1+gateway.local1-py3-none-any.whl",
+    "frontend_manifest_sha256": "31b682c26b3f35a7c82286c42b799a2cd36dfc4a8d25bd3d5fc344a37c3b9db7",
+    "notice_sha256": {
+      "GATEWAY-MODIFICATIONS": "a4026444096fae3df1d6dc452dee412f83a6bcb688d183f3f91028ced83f5056",
+      "LICENSE": "c95bae1d1ce0235ecccd3560b772ec1efb97f348a79f0fbe0a634f0c2ccefe2c",
+      "NOTICES": "01249c3fa050d1a2450513b610d2520c7b91739b370d50fcd2567019b9afdc15"
+    },
+    "sha256": "a99ef5f8dcb1e738ad37d88a7f6b68ca39e656915ccd25073c2ed8b91bb3b16a",
+    "unix_record_mode": "0664",
+    "unix_regular_mode": "0644",
+    "version": "1.66.1+gateway.local1"
+  },
+  "wheels_native_inputs": {
+    "libpopt0.deb": {
+      "bytes": 43844,
+      "sha256": "07f649b706852af937654295697dcfc7858f3295718ec18681dce1704663e4f2"
+    },
+    "mypy_protobuf-5.1.0-py3-none-any.whl": {
+      "bytes": 26313,
+      "sha256": "d7031f563f806b8bcd448a3e86768bf0994c0af5b0017b344a4fbbba4191f43c"
+    },
+    "packaging-26.3-py3-none-any.whl": {
+      "bytes": 129956,
+      "sha256": "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+    },
+    "protobuf-6.33.6-py3-none-any.whl": {
+      "bytes": 170656,
+      "sha256": "77179e006c476e69bf8e8ce866640091ec42e1beb80b213c3900006ecfba6901"
+    },
+    "protoc.zip": {
+      "bytes": 3173150,
+      "sha256": "a7be2928c0454f132c599e25b79b7ad1b57663f2337d7f7e468a1d59b98ec1b0"
+    },
+    "rsync.deb": {
+      "bytes": 502168,
+      "sha256": "ae4136280d73f307f0908d9aa8e0f05d94b9ad8c35124ba9b83cb994c2f337e8"
+    },
+    "setuptools-84.0.0-py3-none-any.whl": {
+      "bytes": 818216,
+      "sha256": "51a52592b3b99e102b609654876bd65f19f999935166d1352678931132b0c670"
+    },
+    "types_protobuf-7.35.1.20260906-py3-none-any.whl": {
+      "bytes": 86419,
+      "sha256": "5155e48569e0dabff303fdf578db96cd31ea9a4a63b18018a4ceac6b0ae17462"
+    },
+    "wheel-0.48.0-py3-none-any.whl": {
+      "bytes": 33320,
+      "sha256": "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab"
+    }
+  }
+}

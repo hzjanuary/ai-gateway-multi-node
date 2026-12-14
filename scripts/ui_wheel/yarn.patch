@@ -1,0 +1,183 @@
+--- a/frontend/yarn.lock
++++ b/frontend/yarn.lock
+@@ -1214,17 +1214,6 @@
+     react-dom: ^16.12.0 || 17.x || 18.x || 19.x
+     react-responsive-carousel: ^3.2.7
+   checksum: 10c0/d22d11c7b04818456a5d1b4ae3ea6ca8f80915146116eb1210bc6e858fc19267c2b87674b203d3a443fc1cee8170ca601739cb855bf175c671619d10b4bd51dd
+-  languageName: node
+-  linkType: hard
+-
+-"@hpcc-js/wasm@npm:^2.20.0":
+-  version: 2.22.4
+-  resolution: "@hpcc-js/wasm@npm:2.22.4"
+-  dependencies:
+-    yargs: "npm:17.7.2"
+-  bin:
+-    dot-wasm: node ./node_modules/@hpcc-js/wasm-graphviz-cli/bin/index.js
+-  checksum: 10c0/38dbe2e6ff73c76d439756abbe750805deaa4770ba05f5b8c214fb07282881d7c36e0f94228811d8c356ebe4c13bc57f3c9dc5814fe95cf43e6ebb5f9439fcdf
+   languageName: node
+   linkType: hard
+ 
+@@ -3586,7 +3575,6 @@
+     "@testing-library/jest-dom": "npm:^7.0.1"
+     "@testing-library/react": "npm:^16.3.3"
+     "@testing-library/user-event": "npm:^14.6.7"
+-    "@types/d3-graphviz": "npm:^3.1.0"
+     "@types/d3-selection": "npm:~3.0.12"
+     "@types/hast": "npm:^3.0.5"
+     "@types/hoist-non-react-statics": "npm:~3.3.7"
+@@ -3604,7 +3592,6 @@
+     apache-arrow: "npm:^21.2.0"
+     axios: "npm:^1.20.0"
+     color2k: "npm:^2.0.2"
+-    d3-graphviz: "npm:^5.6.0"
+     d3-selection: "npm:^3.0.0"
+     dompurify: "npm:^3.4.16"
+     echarts: "npm:^6.1.0"
+@@ -4149,13 +4136,6 @@
+   languageName: node
+   linkType: hard
+ 
+-"@types/d3-color@npm:^1":
+-  version: 1.4.5
+-  resolution: "@types/d3-color@npm:1.4.5"
+-  checksum: 10c0/d84233fdfb3ea81710a2aa7eb8f332a0199dfbefb10cd81a68e504dfb2a00b78d309ebe0b1b452c97d7b9de193a301b8ce3cec0842ec300277caef34ef2dd8ed
+-  languageName: node
+-  linkType: hard
+-
+ "@types/d3-contour@npm:*":
+   version: 3.0.6
+   resolution: "@types/d3-contour@npm:3.0.6"
+@@ -4235,17 +4215,6 @@
+   languageName: node
+   linkType: hard
+ 
+-"@types/d3-graphviz@npm:^3.1.0":
+-  version: 3.1.0
+-  resolution: "@types/d3-graphviz@npm:3.1.0"
+-  dependencies:
+-    "@types/d3-selection": "npm:^1"
+-    "@types/d3-transition": "npm:^1"
+-    "@types/d3-zoom": "npm:^1"
+-  checksum: 10c0/62954353bb84601ed7a42118bf39d20df794f55326a9eba1a202c2dbb55365520bced263e49f1bac0505439427c69ba183b89d72403e32a2c7010c524409c5f9
+-  languageName: node
+-  linkType: hard
+-
+ "@types/d3-hierarchy@npm:*":
+   version: 3.1.7
+   resolution: "@types/d3-hierarchy@npm:3.1.7"
+@@ -4262,15 +4231,6 @@
+   languageName: node
+   linkType: hard
+ 
+-"@types/d3-interpolate@npm:^1":
+-  version: 1.4.5
+-  resolution: "@types/d3-interpolate@npm:1.4.5"
+-  dependencies:
+-    "@types/d3-color": "npm:^1"
+-  checksum: 10c0/d30c5d797e9797e0efa11d5afe44b7a2f71ba6de9740e00ddd05b3c4fe35d0ab72c9f1028fed8680e3ac7661d32fd29ae208fc8652d53ea60ef83a074d20e423
+-  languageName: node
+-  linkType: hard
+-
+ "@types/d3-path@npm:*":
+   version: 3.1.0
+   resolution: "@types/d3-path@npm:3.1.0"
+@@ -4331,13 +4291,6 @@
+   languageName: node
+   linkType: hard
+ 
+-"@types/d3-selection@npm:^1":
+-  version: 1.4.6
+-  resolution: "@types/d3-selection@npm:1.4.6"
+-  checksum: 10c0/bfe632519bd96d23aa010e88a49008e8c996e07854e0ce7ad652b0713868cc2df6dc13dd60fd06e39d82203da76a486c617bb1d80ce26e3e3cd3c9c526753355
+-  languageName: node
+-  linkType: hard
+-
+ "@types/d3-shape@npm:*":
+   version: 3.1.6
+   resolution: "@types/d3-shape@npm:3.1.6"
+@@ -4384,15 +4337,6 @@
+   languageName: node
+   linkType: hard
+ 
+-"@types/d3-transition@npm:^1":
+-  version: 1.3.5
+-  resolution: "@types/d3-transition@npm:1.3.5"
+-  dependencies:
+-    "@types/d3-selection": "npm:^1"
+-  checksum: 10c0/1aafb7abfa3667e68da61e776014f4b47f2901f1deb0b9ce69f1ef73bf49af6b192905d0121f8c2332cf885fac5dbf4e5ff564e6220af6ee9713a1b4f270e57f
+-  languageName: node
+-  linkType: hard
+-
+ "@types/d3-zoom@npm:*":
+   version: 3.0.8
+   resolution: "@types/d3-zoom@npm:3.0.8"
+@@ -4400,16 +4344,6 @@
+     "@types/d3-interpolate": "npm:*"
+     "@types/d3-selection": "npm:*"
+   checksum: 10c0/1dbdbcafddcae12efb5beb6948546963f29599e18bc7f2a91fb69cc617c2299a65354f2d47e282dfb86fec0968406cd4fb7f76ba2d2fb67baa8e8d146eb4a547
+-  languageName: node
+-  linkType: hard
+-
+-"@types/d3-zoom@npm:^1":
+-  version: 1.8.7
+-  resolution: "@types/d3-zoom@npm:1.8.7"
+-  dependencies:
+-    "@types/d3-interpolate": "npm:^1"
+-    "@types/d3-selection": "npm:^1"
+-  checksum: 10c0/c487cd62ebb038a73a0b2dc4547367ddd17231ffee65bc278cb953586e5aeb883efc01f186402c695ee75f9324703da33abd09c81413a8b1b4c6de502cbd9324
+   languageName: node
+   linkType: hard
+ 
+@@ -6699,7 +6633,7 @@
+   languageName: node
+   linkType: hard
+ 
+-"d3-dispatch@npm:1 - 3, d3-dispatch@npm:3, d3-dispatch@npm:^3.0.1":
++"d3-dispatch@npm:1 - 3, d3-dispatch@npm:3":
+   version: 3.0.1
+   resolution: "d3-dispatch@npm:3.0.1"
+   checksum: 10c0/6eca77008ce2dc33380e45d4410c67d150941df7ab45b91d116dbe6d0a3092c0f6ac184dd4602c796dc9e790222bad3ff7142025f5fd22694efe088d1d941753
+@@ -6864,24 +6798,6 @@
+   languageName: node
+   linkType: hard
+ 
+-"d3-graphviz@npm:^5.6.0":
+-  version: 5.6.0
+-  resolution: "d3-graphviz@npm:5.6.0"
+-  dependencies:
+-    "@hpcc-js/wasm": "npm:^2.20.0"
+-    d3-dispatch: "npm:^3.0.1"
+-    d3-format: "npm:^3.1.0"
+-    d3-interpolate: "npm:^3.0.1"
+-    d3-path: "npm:^3.1.0"
+-    d3-timer: "npm:^3.0.1"
+-    d3-transition: "npm:^3.0.1"
+-    d3-zoom: "npm:^3.0.0"
+-  peerDependencies:
+-    d3-selection: ^3.0.0
+-  checksum: 10c0/ffbe5facb35cfe80b9bc1985acbd1facdab180c0eb0cfaccaf6f662e9f1d6be6bd8d20539a5fa04f555075b0c511154ebb567e96335b9d3283874f9f3b5b2744
+-  languageName: node
+-  linkType: hard
+-
+ "d3-hexbin@npm:^0.2.1":
+   version: 0.2.2
+   resolution: "d3-hexbin@npm:0.2.2"
+@@ -7075,7 +6991,7 @@
+   languageName: node
+   linkType: hard
+ 
+-"d3-zoom@npm:3, d3-zoom@npm:^3.0.0":
++"d3-zoom@npm:3":
+   version: 3.0.0
+   resolution: "d3-zoom@npm:3.0.0"
+   dependencies:
+@@ -16258,7 +16174,7 @@
+   languageName: node
+   linkType: hard
+ 
+-"yargs@npm:17.7.2, yargs@npm:^17.3.1":
++"yargs@npm:^17.3.1":
+   version: 17.7.2
+   resolution: "yargs@npm:17.7.2"
+   dependencies:

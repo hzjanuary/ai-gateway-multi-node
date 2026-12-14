@@ -3,7 +3,11 @@
 !Dockerfile
 !.dockerignore
 !requirements.txt
-!requirements-ui.txt
+!requirements-ui.registry.txt
+!requirements-ui.wheel.txt
+!vendor/
+!vendor/gateway-ui/
+!vendor/gateway-ui/streamlit-1.66.1+gateway.local1-py3-none-any.whl
 !gateway/
 !gateway/*.py
 !scripts/

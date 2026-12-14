@@ -63,10 +63,24 @@ def main() -> None:
     )
     if dev_export.returncode:
         failures.append("dev-lock-export")
+    dev_projection = out / "requirements-dev.vendor-baseline.txt"
+    projected = run(
+        "python-audit-input-projection",
+        [
+            sys.executable,
+            "scripts/ui_wheel/audit_projection.py",
+            "--dev-export",
+            str(out / "requirements-dev.txt"),
+            "--dev-out",
+            str(dev_projection),
+        ],
+    )
+    if projected.returncode:
+        failures.append("python-audit-input-projection")
     for label, requirements in (
         ("python-headless", "requirements.txt"),
-        ("python-ui", "requirements-ui.txt"),
-        ("python-development", str(out / "requirements-dev.txt")),
+        ("python-ui", "requirements-ui.vendor-baseline.txt"),
+        ("python-development", str(dev_projection)),
     ):
         result = run(
             label,

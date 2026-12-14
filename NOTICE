@@ -16,3 +16,7 @@ supplemented verbatim from the official release tag under third-party-licenses
 in the image (gateway/third_party_licenses in the wheel). licenses/manifest.json
 records the source URL and checksum. This text is included in the actual-image
 license inventory; no missing-license finding is waived.
+
+The optional Gateway Streamlit UI wheel is a downstream build of Streamlit 1.66.1.
+The unused browser Graphviz renderer is omitted. The wheel contains the original
+Apache LICENSE and NOTICES and a GATEWAY-MODIFICATIONS notice.
