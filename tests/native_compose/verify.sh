@@ -61,6 +61,9 @@ services:
     image: $headless
     ports: !reset []
     restart: 'no'
+    environment:
+      # Avoid accessing a private image home under an arbitrary runner UID.
+      HOME: /tmp
   chat-ui:
     build: !reset null
     image: $ui
@@ -154,6 +157,13 @@ print(json.dumps({"tokens": tokens, "modules": modules}))
 PY
 }
 compose_check() {
+  # Exercise settings discovery with the exact effective Compose backend identity
+  # before boot; doctor output contains role booleans and no secrets.
+  if ! "${compose[@]}" run --rm --no-deps --pull never backend doctor > "$work/doctor.json"; then
+    printf 'Compose backend could not load verified private configuration.\n' >&2
+    return 1
+  fi
+  python -c 'import json,sys; j=json.load(sys.stdin); assert j["inference_ready"] and j["network_calls"] == 0' < "$work/doctor.json"
   if ! "${compose[@]}" up --no-build --pull never --wait --wait-timeout 60 >&2; then
     local target
     for target in backend chat-ui admin-ui model-fixture; do
@@ -168,6 +178,15 @@ signatures = {
     "missing_module": "ModuleNotFoundError",
     "missing_file": "FileNotFoundError",
     "permission_error": "PermissionError",
+    "private_home_path": "/home/gateway",
+    "private_settings_path": "/var/lib/gateway",
+    "temporary_path": "/tmp",
+    "uvicorn_logging": "logging.config",
+    "uvicorn_startup": "uvicorn/server.py",
+    "gateway_config_loader": "gateway/config.py",
+    "inference_route_loader": "gateway/api.py",
+    "ssl_context": "ssl.py",
+    "bind_permission": "error while attempting to bind",
     "configuration_parse": "ValidationError",
     "startup_completed": "Application startup complete",
     "router_running": "Uvicorn running",
