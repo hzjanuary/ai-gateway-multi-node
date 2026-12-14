@@ -11,7 +11,8 @@ credential, paid call, web search or dashboard is enabled by installation.
 
 [Repository](https://github.com/hzjanuary/ai-gateway-multi-node) ·
 [v0.1.0 source preview](https://github.com/hzjanuary/ai-gateway-multi-node/releases/tag/v0.1.0) ·
-[v0.1.1 source candidate](docs/release/v0.1.1-source-preview.md) ·
+[v0.1.1 source-only prerelease](https://github.com/hzjanuary/ai-gateway-multi-node/releases/tag/v0.1.1) ·
+[v0.1.1 verification and scope](docs/release/v0.1.1-source-preview.md) ·
 [Documentation](docs/architecture.md) · [Contributing](CONTRIBUTING.md) ·
 [Issues](https://github.com/hzjanuary/ai-gateway-multi-node/issues) · [Security](SECURITY.md)
 
@@ -20,7 +21,7 @@ credential, paid call, web search or dashboard is enabled by installation.
 This is an **early open-source preview for development, experimentation and
 self-hosting**. The original v0.1.0 Debian image security gate **failed**, with
 **44 HIGH findings**. That evidence remains part of the historical release.
-The v0.1.1 source candidate uses a newer, pinned Amazon Linux 2023 build path;
+The published v0.1.1 source-only prerelease uses a newer, pinned Amazon Linux 2023 build path;
 a successful scan of a candidate does not approve or publish a registry image.
 
 Before deployment, operators must independently review security, provider data
