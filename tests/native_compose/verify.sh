@@ -161,12 +161,12 @@ PY
 compose_check() {
   # Exercise settings discovery with the exact effective Compose backend identity
   # before boot; doctor output contains role booleans and no secrets.
-  if ! "${compose[@]}" run --rm --no-deps --pull never backend doctor > "$work/doctor.json"; then
+  if ! "${compose[@]}" run -T --rm --no-deps --pull never backend doctor </dev/null > "$work/doctor.json"; then
     printf 'Compose backend could not load verified private configuration.\n' >&2
     return 1
   fi
   python -c 'import json,sys; j=json.load(sys.stdin); assert j["inference_ready"] and j["network_calls"] == 0' < "$work/doctor.json"
-  if ! "${compose[@]}" up --no-build --pull never --wait --wait-timeout 60 >&2; then
+  if ! "${compose[@]}" up --no-build --pull never --wait --wait-timeout 60 </dev/null >&2; then
     local target
     for target in backend chat-ui admin-ui model-fixture; do
       printf 'Compose service diagnostic for %s:\n' "$target" >&2
