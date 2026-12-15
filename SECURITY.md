@@ -7,11 +7,11 @@ provider privacy/billing boundaries, release evidence or security approval.
 
 ## Source-preview limitations
 
-The [v0.1.1 source candidate](docs/release/v0.1.1-source-preview.md) does not
-include a published image, wheel, or live-provider approval. Its audited
-Linux/amd64 AL2023 candidate is separate from the historical Debian evidence.
-Only the exact archived or pulled image and its own checks can establish a
-registry image's status.
+The [published v0.1.1 source-only prerelease](docs/release/v0.1.1-source-preview.md)
+includes GitHub-generated source archives only, not published images or wheels.
+Its tested Linux/amd64 AL2023 builds are separate from the historical Debian
+findings and do not confer live-provider or production approval. Only the exact
+archived or pulled image and its own checks can establish a registry image's status.
 
 ### Historical v0.1.0 decision
 
