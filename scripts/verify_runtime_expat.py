@@ -6,7 +6,7 @@ import pyexpat
 import subprocess
 from pathlib import Path
 
-EXPECTED_RPM = "expat-2.11.0-1.amzn2023.0.1.x86_64"
+EXPECTED_RPM = "expat-2.11.0-1.amzn2023.0.2.x86_64"
 RPM_QUERY_FORMAT = "%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}"
 
 
