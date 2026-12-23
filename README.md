@@ -16,6 +16,26 @@ credential, paid call, web search or dashboard is enabled by installation.
 [Documentation](docs/architecture.md) · [Contributing](CONTRIBUTING.md) ·
 [Issues](https://github.com/hzjanuary/ai-gateway-multi-node/issues) · [Security](SECURITY.md)
 
+## Browser preview
+
+![Actual Gateway chat UI showing a response from the local test fixture](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/ai-gateway/overview.png)
+
+<details>
+<summary>Play the 7-second browser walkthrough</summary>
+
+![Actual browser frames showing a prompt sent in the Gateway UI and the fixture response](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/ai-gateway/usage.gif)
+
+</details>
+
+Captured in Chromium from the Gateway source running locally with upstream
+Streamlit 1.66.1. This is a developer preview, not verification of the pinned
+release wheel or container. The running UI sent one request to a synthetic
+Ollama-shaped fixture on loopback. No model ran and no external provider was
+contacted. This is not GW-20 evidence.
+
+The [documentation media](https://github.com/hzjanuary/oss-demo-media/tree/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/ai-gateway)
+are pinned and hosted separately from the source and container.
+
 ## Security Notice — Review Before Self-Hosting
 
 This is an **early open-source preview for development, experimentation and
@@ -43,26 +63,6 @@ newer Amazon Linux candidate and its independent release requirements.
 
 **Release decisions and measured limitations:** [verification](docs/release/verification.md).
 Source readiness and image security approval are independent. No availability SLA.
-
-## Gateway in action
-
-![Offline gateway CLI result showing one request routed to a synthetic Ollama fixture](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/ai-gateway/overview.png)
-
-<details>
-<summary>Play the 10-second CLI walkthrough</summary>
-
-![Animated CLI walkthrough: check configuration, send a local request, and read its fixture response](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/ai-gateway/usage.gif)
-
-</details>
-
-The real CLI sent one request through FastAPI to a synthetic Ollama-shaped
-endpoint on localhost. No model ran and no external provider was contacted.
-This walkthrough does not validate live provider access under GW-20.
-
-The [documentation media](https://github.com/hzjanuary/oss-demo-media/tree/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/ai-gateway)
-are pinned and hosted separately from the source and container. The PNG is
-54,069 bytes (`b61463a7d278c9ce7d348469ede27424da18e6803e3c31bafbe7c6d0bb2f2c82`);
-the GIF is 213,258 bytes (`43e0a170db10fe4f87a24e63bc4a5811223c5db09d7aa47225e8db8a11a90528`).
 
 ## Local installation
 
