@@ -1,7 +1,8 @@
 # AI Gateway Multi-Node
 
 A self-hosted, headless-first FastAPI AI gateway for explicitly registered
-Cloudflare Workers AI and Ollama text-generation nodes. Multi-node provider
+Cloudflare Workers AI, Ollama, Groq, OpenRouter, OpenAI, Anthropic, Google Gemini,
+and OpenCode Go text-generation nodes. Multi-node provider
 routing and controlled fallback respect explicit privacy/billing boundaries,
 with truthful JSON/SSE responses and separate inference/admin authentication.
 This is a single-process source preview. No provider, model,
@@ -204,6 +205,9 @@ No token is prefilled from server configuration. Do not share browser sessions o
 expose Streamlit directly to the internet. Disable UI telemetry (CLI does this).
 
 ## Docker / Compose
+
+For hosted providers, see [Docker admin setup and provider support](docs/hosted-providers.md).
+The default Compose setup remains read-only; the hosted registry is an opt-in overlay.
 
 ```sh
 python -m gateway.cli --config-dir .local/private config init --admin

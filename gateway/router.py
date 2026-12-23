@@ -15,6 +15,7 @@ from gateway.adapters import HTTPAdapter
 from gateway.config import Provider, Settings
 from gateway.enrichment import enrich
 from gateway.models import Chunk, GatewayError, InferenceRequest, Usage
+from gateway.presets import HOSTED
 
 
 @dataclass
@@ -103,6 +104,18 @@ class Router:
             ],
         }
 
+    def apply_registry(self, settings: Settings) -> None:
+        # Caller already checked active==0 and persists before replacing state.
+        # Preserve previous reservations and cooldowns across edits/key rotation.
+        previous = {node.config.id: node for node in self.nodes}
+        nodes = []
+        for provider in settings.providers:
+            node = previous.get(provider.id) or Node(provider)
+            node.config = provider
+            nodes.append(node)
+        self.nodes = nodes
+        self.settings = settings
+
     def reset_circuits(self) -> None:
         if self.active:
             raise GatewayError("requests_active", 409)
@@ -118,10 +131,15 @@ class Router:
             if not matching:
                 raise GatewayError("provider_not_registered", 422)
             first = matching[0]
+            if first.config.type == "opencode_go" and not request.opencode_session:
+                raise GatewayError("opencode_session_required", 422)
         else:
-            if not pool:
+            implicit_pool = [n for n in pool if n.config.type not in HOSTED]
+            if not implicit_pool:
                 raise GatewayError("no_provider", 503)
-            available = [n for n in pool if n.available(time.monotonic(), request.max_tokens)]
+            available = [
+                n for n in implicit_pool if n.available(time.monotonic(), request.max_tokens)
+            ]
             if not available:
                 raise GatewayError("providers_exhausted", 503)
             if self.strategy == "least_used":
@@ -135,9 +153,12 @@ class Router:
             n
             for n in pool
             if n is not first
+            and (n.config.type != "opencode_go" or request.opencode_session is not None)
             and (
                 (
-                    n.config.policy_group == first.config.policy_group
+                    n.config.type not in HOSTED
+                    and first.config.type not in HOSTED
+                    and n.config.policy_group == first.config.policy_group
                     and n.config.billing == first.config.billing
                 )
                 or (request.allow_policy_fallback and n.config.id in first.config.fallback_to)

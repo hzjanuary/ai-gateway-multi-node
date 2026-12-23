@@ -39,7 +39,8 @@ Compose defaults to container UID/GID 10001. For native initialized config expor
 GATEWAY_UID/GATEWAY_GID as your non-root numeric IDs. File ownership checks remain
 mandatory; do not chmod secrets world-readable to fix permissions. Rootless Docker
 user namespace mappings require adjusting ownership with your host administrator.
-The private mount is read-only; runtime never modifies operator configuration.
+The primary private mount remains read-only. For an optional separate writeable
+provider registry, see [Docker admin setup](hosted-providers.md).
 
 CLI commands: `config init [--admin]`, `doctor`, `provider list`, `provider
  test-metadata`, `serve`, `ui chat|admin`, `request`, `metrics`, `reset --confirm`.

@@ -43,6 +43,7 @@ def parser() -> argparse.ArgumentParser:
         if command == "request":
             action.add_argument("--prompt-file", type=Path, help="Otherwise read prompt from stdin")
             action.add_argument("--provider")
+            action.add_argument("--opencode-session")
             action.add_argument("--max-tokens", type=int, default=512)
             action.add_argument("--stream", action="store_true")
             action.add_argument("--allow-fallback", action="store_true")
@@ -84,8 +85,29 @@ def run(args: argparse.Namespace) -> int:
             )
         )
         return 0
-    settings = load_settings(directory)
+    if args.command == "serve":
+        import uvicorn
+
+        from gateway.api import create_app
+
+        uvicorn.run(
+            create_app(settings_dir=directory),
+            host=args.host,
+            port=args.port,
+            access_log=False,
+            proxy_headers=False,
+            workers=1,
+        )
+        return 0
+    location = os.environ.get("GATEWAY_PROVIDER_REGISTRY_DIR")
     if args.command in ("doctor", "provider"):
+        if location:
+            from gateway.registry import Registry
+
+            registry = Registry.open(Path(location), settings_dir=directory)
+            settings = registry.settings(registry.providers)
+        else:
+            settings = load_settings(directory)
         result: dict[str, object] = {
             "network_calls": 0,
             "metadata_validation": "local_configuration_only",
@@ -100,21 +122,8 @@ def run(args: argparse.Namespace) -> int:
         }
         print(json.dumps(result, indent=2))
         return 0 if settings.inference_hash else 1
-    if args.command == "serve":
-        import uvicorn
-
-        from gateway.api import create_app
-
-        uvicorn.run(
-            create_app(settings),
-            host=args.host,
-            port=args.port,
-            access_log=False,
-            proxy_headers=False,
-            workers=1,
-        )
-        return 0
     if args.command == "ui":
+        settings = load_settings(directory)
         if args.role == "admin" and not settings.admin_hash:
             raise ConfigError("Admin UI disabled: no private admin hash")
         # Streamlit resolves credential/config paths on import and during startup.
@@ -167,6 +176,8 @@ def run(args: argparse.Namespace) -> int:
                 "max_attempts": args.max_attempts,
                 "web_enrichment": args.web_enrichment,
             }
+            if args.opencode_session:
+                payload["opencode_session"] = args.opencode_session
             if args.stream:
                 with client.stream(
                     "POST", args.url + "/v1/inference", headers=headers, json=payload

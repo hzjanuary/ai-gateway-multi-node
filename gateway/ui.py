@@ -8,6 +8,95 @@ import httpx
 from gateway.config import ConfigError, load_settings, token_hash
 
 
+def node_admin(client: httpx.Client, url: str, headers: dict[str, str]) -> None:
+    import streamlit as st
+
+    response = client.get(url + "/v1/admin/provider-registry", headers=headers)
+    if response.status_code != 200:
+        return
+    data = response.json()
+    st.subheader("Hosted provider nodes")
+    if not data["enabled"]:
+        st.caption(
+            "Registry editing is off. Enable the private Docker registry mount to manage keys here."
+        )
+        return
+    nodes = {p["id"]: p for p in data["providers"]}
+    selection = st.selectbox(
+        "Node to manage", [None, *nodes], format_func=lambda item: item or "Add a node"
+    )
+    current = nodes.get(selection, {})
+    with st.form(f"hosted-node-{selection}", clear_on_submit=True):
+        node_id = selection or st.text_input("Node ID (letters, digits, hyphen, underscore)")
+        kind = current.get("type") or st.selectbox("Provider", data["presets"])
+        if current:
+            st.caption(
+                f"Provider: {kind} · Key: "
+                + ("configured" if current["key_configured"] else "not set")
+            )
+        model = st.text_input("Exact upstream model ID", value=current.get("model", ""))
+        key = st.text_input(
+            "API key (blank keeps current key)", type="password", max_chars=2048, autocomplete="off"
+        )
+        enabled = st.checkbox(
+            "Enable node for explicit inference routing", value=current.get("authorized", False)
+        )
+        forget = st.checkbox(
+            "Forget stored API key (requires disabling node)", disabled=not current
+        )
+        policy = st.text_input("Privacy policy group", value=current.get("policy_group", "hosted"))
+        targets = st.text_input(
+            "Approved fallback node IDs, comma-separated",
+            value=", ".join(current.get("fallback_to", [])),
+        )
+        concurrent = st.number_input(
+            "Concurrent calls", 1, 32, value=current.get("max_concurrent", 1)
+        )
+        calls = st.number_input(
+            "Calls per process lifetime", 1, 1_000_000, value=current.get("call_limit", 100)
+        )
+        tokens = st.number_input(
+            "Reserved output tokens per process lifetime",
+            1,
+            100_000_000,
+            value=current.get("token_limit", 100000),
+        )
+        approved = st.checkbox(
+            "I approve billing and data transfer for this configured provider and model"
+        )
+        saved = st.form_submit_button("Save node (no test request)")
+    if not saved:
+        return
+    if not node_id or not node_id.isascii() or not all(c.isalnum() or c in "_-" for c in node_id):
+        st.error("Use a valid node ID.")
+        return
+    changed = client.put(
+        url + f"/v1/admin/provider-registry/{node_id}",
+        headers=headers,
+        json={
+            "type": kind,
+            "model": model,
+            "api_token": key or None,
+            "authorized": enabled,
+            "policy_group": policy,
+            "fallback_to": [t.strip() for t in targets.split(",") if t.strip()],
+            "max_concurrent": concurrent,
+            "call_limit": calls,
+            "token_limit": tokens,
+            "billing_approved": approved,
+            "confirm": True,
+            "forget_key": forget,
+        },
+    )
+    if changed.status_code == 200:
+        st.session_state["hosted_notice"] = "Saved. No provider request was sent."
+        st.rerun()
+    elif changed.status_code == 409:
+        st.error("Requests are still active. Retry once they have finished.")
+    else:
+        st.error("Could not save. Check the node ID, model, approval and key.")
+
+
 def main(role: str | None = None) -> None:
     import streamlit as st
 
@@ -39,6 +128,10 @@ def main(role: str | None = None) -> None:
                 if response.status_code != 200:
                     st.error("Backend denied administration.")
                     st.stop()
+                notice = st.session_state.pop("hosted_notice", None)
+                if notice:
+                    st.success(notice)
+                node_admin(client, url, headers)
                 st.json(response.json())
                 logs = client.get(url + "/v1/monitoring/logs", headers=headers)
                 if logs.status_code == 200:
@@ -64,7 +157,8 @@ def main(role: str | None = None) -> None:
                 if response.status_code != 200:
                     st.error("Backend denied inference access.")
                     st.stop()
-                choices = response.json()["models"]
+                # Go is restricted to authorized coding clients with real session IDs.
+                choices = [m for m in response.json()["models"] if m["type"] != "opencode_go"]
                 if not choices:
                     st.warning("No authorized providers. Ask the local operator to register one.")
                     st.stop()

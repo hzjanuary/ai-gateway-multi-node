@@ -7,10 +7,20 @@ import os
 import secrets
 import stat
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    model_validator,
+)
+
+from gateway.presets import HOSTED, ProviderType
 
 
 class ConfigError(Exception):
@@ -36,7 +46,7 @@ def token_hash(value: str) -> str:
 
 class Provider(StrictModel):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")
-    type: Literal["cloudflare", "ollama"]
+    type: ProviderType
     model: str = Field(min_length=1, max_length=160, pattern=r"^[a-zA-Z0-9_@./:-]+$")
     authorized: bool = False
     policy_group: str = Field(default="local", pattern=r"^[a-zA-Z0-9_-]{1,64}$")
@@ -49,6 +59,14 @@ class Provider(StrictModel):
     max_concurrent: int = Field(default=1, ge=1, le=32)
     call_limit: int = Field(default=100, ge=1, le=1000000)
     token_limit: int = Field(default=100000, ge=1, le=100000000)
+
+    @model_validator(mode="before")
+    @classmethod
+    def default_hosted_endpoint(cls, data: Any) -> Any:
+        if isinstance(data, dict) and isinstance(kind := data.get("type"), str):
+            if kind in HOSTED and "endpoint" not in data:
+                return {**data, "endpoint": HOSTED[kind]}
+        return data
 
     @model_validator(mode="after")
     def validate_policy(self) -> "Provider":
@@ -66,6 +84,28 @@ class Provider(StrictModel):
             ):
                 raise ValueError(
                     "Cloudflare requires explicit account, credential and billing approval"
+                )
+        elif self.type in HOSTED:
+            key = self.api_token.get_secret_value() if self.api_token else ""
+            if (
+                self.endpoint != HOSTED[self.type]
+                or self.account_id is not None
+                or self.allow_private
+                or self.billing != "approved"
+                or (self.authorized and not key)
+                or (
+                    self.api_token is not None
+                    and (
+                        not 16 <= len(key) <= 2048
+                        or not all(33 <= ord(c) <= 126 for c in key)
+                        or len(set(key)) < 8
+                    )
+                )
+                or (self.type == "openrouter" and self.model.startswith("openrouter/"))
+                or (self.type == "groq" and self.model.startswith("groq/compound"))
+            ):
+                raise ValueError(
+                    "hosted providers require a fixed endpoint and an approved credential"
                 )
         else:
             parts = urlsplit(self.endpoint)
@@ -119,10 +159,18 @@ class Settings(StrictModel):
     web_enrichment_enabled: bool = False
 
     @model_validator(mode="after")
-    def unique_registry(self) -> "Settings":
+    def unique_registry(self, info: ValidationInfo) -> "Settings":
         ids = [p.id for p in self.providers]
+        fallback_ids = set(ids) | set((info.context or {}).get("external_provider_ids", ()))
         identities = [
-            (p.type, p.account_id if p.type == "cloudflare" else p.endpoint.rstrip("/"))
+            (
+                p.type,
+                (
+                    p.account_id
+                    if p.type == "cloudflare"
+                    else HOSTED.get(p.type, p.endpoint.rstrip("/"))
+                ),
+            )
             for p in self.providers
         ]
         if len(ids) != len(set(ids)) or len(identities) != len(set(identities)):
@@ -130,7 +178,7 @@ class Settings(StrictModel):
         for provider in self.providers:
             targets = provider.fallback_to
             if len(targets) != len(set(targets)) or any(
-                target not in ids or target == provider.id for target in targets
+                target not in fallback_ids or target == provider.id for target in targets
             ):
                 raise ValueError("fallback targets must be distinct registered provider IDs")
         if self.admin_hash and self.admin_hash == self.inference_hash:
@@ -158,17 +206,24 @@ def private_read(path: Path) -> str:
         return handle.read(262145)
 
 
-def load_settings(directory: Path | None = None) -> Settings:
+def load_settings(
+    directory: Path | None = None, *, external_provider_ids: set[str] | None = None
+) -> Settings:
     path = (directory or config_dir()) / "settings.json"
+    context = {"external_provider_ids": external_provider_ids or set()}
     try:
-        result = Settings.model_validate_json(private_read(path)) if path.exists() else Settings()
+        result = (
+            Settings.model_validate_json(private_read(path), context=context)
+            if path.exists()
+            else Settings()
+        )
         for role in ("inference", "admin"):
             value = os.environ.get(f"GATEWAY_{role.upper()}_TOKEN")
             if value is not None:
                 if not valid_token(value):
                     raise ConfigError("Invalid role token; use explicit config init")
                 result = result.model_copy(update={f"{role}_hash": token_hash(value)})
-        return Settings.model_validate(result.model_dump())
+        return Settings.model_validate(result.model_dump(), context=context)
     except (OSError, ValueError, ValidationError):
         raise ConfigError("Invalid or inaccessible private gateway configuration") from None
 
