@@ -1,7 +1,8 @@
 # AI Gateway Multi-Node
 
 A self-hosted, headless-first FastAPI AI gateway for explicitly registered
-Cloudflare Workers AI and Ollama text-generation nodes. Multi-node provider
+Cloudflare Workers AI, Ollama, Groq, OpenRouter, OpenAI, Anthropic, Google Gemini,
+and OpenCode Go text-generation nodes. Multi-node provider
 routing and controlled fallback respect explicit privacy/billing boundaries,
 with truthful JSON/SSE responses and separate inference/admin authentication.
 This is a single-process source preview. No provider, model,
@@ -43,6 +44,20 @@ newer Amazon Linux candidate and its independent release requirements.
 
 **Release decisions and measured limitations:** [verification](docs/release/verification.md).
 Source readiness and image security approval are independent. No availability SLA.
+
+## Admin-only dashboard preview
+
+Applications use the authenticated API or CLI; there is no end-user chat UI.
+The optional dark admin dashboard shows measured request outcomes and latency,
+local quota reservations and circuit state. Administrators can also manage hosted
+providers and runtime settings.
+
+![Gateway admin walkthrough: Dashboard, Providers, Settings, and applying a routing choice](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/ai-gateway/admin-preview.gif)
+
+The walkthrough shows the actual dashboard from this feature branch. Metrics
+come from six synthetic requests to local mock nodes: five successes and one
+failure. No live provider was contacted. The displayed quotas are local
+reservations, not provider account usage or billing.
 
 ## Local installation
 
@@ -188,22 +203,32 @@ user context, never privileged system instructions or a guarantee of correctness
 This is not persistent document RAG. Offline tests substitute a local HTTP search
 response and do not perform internet searches.
 
-Optional Streamlit UI (staged source preview):
+### Optional admin dashboard
 
-The UI uses an exact locally built Streamlit wheel. Follow `scripts/ui_wheel/BUILD-LOCAL.md` and run the wheel admission check before invoking `uv` or the UI Docker profiles. The normal headless Docker target does not require a UI wheel.
+End users and applications use the authenticated API or CLI. There is no
+end-user chat UI. The optional Streamlit dashboard is only for administrators.
+
+Follow [the UI wheel build and admission guide](scripts/ui_wheel/BUILD-LOCAL.md)
+before using the dashboard. The headless Docker image does not need a UI wheel.
 
 ```sh
 uv sync --locked --extra ui
-uv run gateway ui chat
 uv run gateway ui admin
 ```
 
-Both bind loopback. Chat asks for the inference token; admin requires a configured
-hash plus the actual admin token and revalidates against the API on every rerun.
-No token is prefilled from server configuration. Do not share browser sessions or
-expose Streamlit directly to the internet. Disable UI telemetry (CLI does this).
+Admin binds loopback by default and checks its separate admin token against the
+backend on every rerun. The **Dashboard** shows configuration readiness, actual
+request counts/elapsed time, provider outcome and measured latency charts, circuit
+state, local quota reservations and safe events. The bundled admin launcher uses
+a dark theme by default.
+**Providers** shows static nodes and lets authorized operators manage hosted nodes
+when the private registry is enabled. **Settings** applies routing choices and
+shows host-owned policy. None of these views sends a provider test request.
 
 ## Docker / Compose
+
+For hosted providers, see [Docker admin setup and provider support](docs/hosted-providers.md).
+The default Compose setup remains read-only; the hosted registry is an opt-in overlay.
 
 ```sh
 python -m gateway.cli --config-dir .local/private config init --admin
@@ -221,7 +246,7 @@ dropped, privileges cannot increase, and resources are capped. Missing bind sour
 aborts rather than silently creating insecure files. Native `gateway serve` and
 standalone image default to loopback. Production image is non-root UID 10001.
 
-Optional `--profile ui` starts chat. For `--profile admin`, create a separate 0700
+For optional `--profile admin`, create a separate 0700
 `.local/admin-ui` directory and 0600 settings.json containing **only** the same
 admin_hash (no raw tokens/provider credentials). Then start that profile. See
 [operations](docs/operations.md) for the safe export command. UI images use a

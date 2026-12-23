@@ -1,4 +1,4 @@
-"""Real Cloudflare REST/SSE and Ollama JSON/NDJSON transports; no production doubles."""
+"""Bounded JSON, SSE and NDJSON inference transports."""
 
 import json
 from collections.abc import AsyncGenerator, AsyncIterator
@@ -9,8 +9,10 @@ from urllib.parse import quote
 
 import httpx
 
+from gateway import __version__
 from gateway.config import Provider
 from gateway.models import Chunk, GatewayError, InferenceRequest, Usage
+from gateway.presets import HOSTED
 
 CLOUDFLARE_ORIGIN = "https://api.cloudflare.com"
 MAX_FRAME = 65536
@@ -178,6 +180,184 @@ async def check_status(response: httpx.Response) -> None:
     )
 
 
+def hosted_request(p: Provider, request: InferenceRequest) -> tuple[dict[str, str], dict[str, Any]]:
+    assert p.api_token
+    key = p.api_token.get_secret_value()
+    headers = {
+        "Authorization": f"Bearer {key}",
+        "Accept-Encoding": "identity",
+        "User-Agent": f"AI-Gateway-Multi-Node/{__version__}",
+    }
+    payload: dict[str, Any] = {
+        "model": p.model,
+        "stream": request.stream,
+        "messages": [{"role": "user", "content": request.prompt}],
+    }
+    if p.type == "anthropic":
+        del headers["Authorization"]
+        headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+        payload["max_tokens"] = request.max_tokens
+        if request.system_prompt:
+            payload["system"] = request.system_prompt
+    else:
+        limit = "max_completion_tokens" if p.type in ("openai", "groq") else "max_tokens"
+        payload[limit] = request.max_tokens
+        if request.system_prompt:
+            payload["messages"].insert(0, {"role": "system", "content": request.system_prompt})
+        if p.type == "openai" and request.stream:
+            payload["stream_options"] = {"include_usage": True}
+        if p.type == "openrouter":
+            payload["provider"] = {"allow_fallbacks": False, "data_collection": "deny"}
+        if p.type == "opencode_go":
+            if not request.opencode_session:
+                raise GatewayError("opencode_session_required", 422)
+            headers["x-opencode-session"] = request.opencode_session
+    # Some managed reasoning models reject sampling overrides. Keep the upstream
+    # default unless the caller explicitly changes the gateway's default.
+    if request.temperature != 0.7:
+        payload["temperature"] = request.temperature
+    return headers, payload
+
+
+def text_value(value: Any, *, optional: bool = False) -> str:
+    if value is None and optional:
+        return ""
+    if not isinstance(value, str):
+        raise GatewayError("upstream_schema")
+    return value
+
+
+def choice(data: dict[str, Any]) -> dict[str, Any]:
+    values = data.get("choices")
+    if not isinstance(values, list) or len(values) != 1:
+        raise GatewayError("upstream_schema")
+    value = obj(values[0])
+    reject_error(value)
+    return value
+
+
+def chat_text(value: dict[str, Any]) -> str:
+    reject_error(value)
+    if value.get("tool_calls") or value.get("function_call"):
+        raise GatewayError("upstream_schema")
+    return text_value(value.get("content"), optional=True)
+
+
+def completion_reason(reason: Any, allowed: tuple[str, ...]) -> None:
+    if reason in ("content_filter", "refusal", "safety", "SAFETY"):
+        raise GatewayError("upstream_policy")
+    if reason not in allowed:
+        raise GatewayError("upstream_schema")
+
+
+def anthropic_text(block: dict[str, Any]) -> str:
+    if block.get("type") == "text":
+        return text_value(block.get("text"))
+    if block.get("type") in ("thinking", "redacted_thinking"):
+        return ""
+    raise GatewayError("upstream_schema")
+
+
+def claude_usage(data: dict[str, Any], previous: Usage) -> Usage:
+    tokens = obj(data.get("usage"))
+    inp = count(tokens.get("input_tokens", previous.input_tokens))
+    out = count(tokens.get("output_tokens", previous.output_tokens))
+    return Usage(
+        input_tokens=inp,
+        output_tokens=out,
+        source="provider" if inp is not None or out is not None else "unavailable",
+    )
+
+
+def hosted_completion(data: dict[str, Any], kind: str) -> Chunk:
+    reject_error(data)
+    if kind == "anthropic":
+        completion_reason(data.get("stop_reason"), ("end_turn", "max_tokens", "stop_sequence"))
+        blocks = data.get("content")
+        if not isinstance(blocks, list):
+            raise GatewayError("upstream_schema")
+        text = "".join(anthropic_text(obj(block)) for block in blocks)
+        measured = claude_usage(data, Usage())
+    else:
+        result = choice(data)
+        completion_reason(result.get("finish_reason"), ("stop", "length"))
+        text = chat_text(obj(result.get("message")))
+        measured = usage(data) if data.get("usage") is not None else Usage()
+    if not text:
+        raise GatewayError("upstream_schema")
+    return Chunk(response=text, done=True, usage=measured)
+
+
+async def hosted_stream(response: httpx.Response, kind: str) -> AsyncIterator[Chunk]:
+    measured = Usage()
+    finished = False
+    has_text = False
+    claude_started = False
+    async for raw in sse_data(response):
+        if kind != "anthropic" and raw == "[DONE]":
+            if not finished or not has_text:
+                raise GatewayError("upstream_truncated")
+            yield Chunk(done=True, usage=measured)
+            return
+        data = parse_json(raw)
+        reject_error(data)
+        text = ""
+        if kind == "anthropic":
+            event = data.get("type")
+            if event == "ping":
+                continue
+            if event == "message_start" and not claude_started:
+                claude_started = True
+                measured = claude_usage(obj(data.get("message")), measured)
+                continue
+            if not claude_started:
+                raise GatewayError("upstream_schema")
+            if event == "message_stop":
+                if not finished or not has_text:
+                    raise GatewayError("upstream_truncated")
+                yield Chunk(done=True, usage=measured)
+                return
+            if finished:
+                raise GatewayError("upstream_schema")
+            if event == "content_block_start":
+                text = anthropic_text(obj(data.get("content_block")))
+            elif event == "content_block_delta":
+                delta = obj(data.get("delta"))
+                if delta.get("type") == "text_delta":
+                    text = text_value(delta.get("text"))
+                elif delta.get("type") not in ("thinking_delta", "signature_delta"):
+                    raise GatewayError("upstream_schema")
+            elif event == "message_delta":
+                completion_reason(
+                    obj(data.get("delta")).get("stop_reason"),
+                    ("end_turn", "max_tokens", "stop_sequence"),
+                )
+                measured = claude_usage(data, measured)
+                finished = True
+            elif event != "content_block_stop":
+                raise GatewayError("upstream_schema")
+        else:
+            if data.get("usage") is not None:
+                measured = usage(data)
+            elif kind == "groq" and data.get("x_groq") is not None:
+                extra = obj(data["x_groq"])
+                if extra.get("usage") is not None:
+                    measured = usage(extra)
+            if data.get("choices") == [] and data.get("usage") is not None:
+                continue
+            if finished:
+                raise GatewayError("upstream_schema")
+            result = choice(data)
+            text = chat_text(obj(result.get("delta")))
+            if result.get("finish_reason") is not None:
+                completion_reason(result["finish_reason"], ("stop", "length"))
+                finished = True
+        if text:
+            has_text = True
+            yield Chunk(response=text)
+    raise GatewayError("upstream_truncated")
+
+
 class Adapter(Protocol):
     def generate(self, request: InferenceRequest) -> AsyncGenerator[Chunk, None]: ...
 
@@ -204,6 +384,9 @@ class HTTPAdapter:
                 "max_tokens": request.max_tokens,
                 "temperature": request.temperature,
             }
+        elif p.type in HOSTED:
+            url = HOSTED[p.type]
+            headers, payload = hosted_request(p, request)
         else:
             url = p.endpoint.rstrip("/") + "/api/generate"
             headers = {}
@@ -222,6 +405,9 @@ class HTTPAdapter:
                     if content_type != "application/json":
                         raise GatewayError("upstream_schema")
                     data = parse_json(await bounded_body(response))
+                    if p.type in HOSTED:
+                        yield hosted_completion(data, p.type)
+                        return
                     reject_error(data)
                     result = obj(data.get("result")) if p.type == "cloudflare" else data
                     reject_error(result)
@@ -233,6 +419,12 @@ class HTTPAdapter:
                     ):
                         raise GatewayError("upstream_schema")
                     yield Chunk(response=text, done=True, usage=usage(result, p.type == "ollama"))
+                    return
+                if p.type in HOSTED:
+                    if content_type != "text/event-stream":
+                        raise GatewayError("upstream_schema")
+                    async for chunk in hosted_stream(response, p.type):
+                        yield chunk
                     return
                 if p.type == "cloudflare":
                     if content_type != "text/event-stream":

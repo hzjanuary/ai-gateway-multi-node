@@ -7,7 +7,7 @@ def test_compose_exposure_and_hardening():
     config = yaml.safe_load(Path("docker-compose.yml").read_text())
     services = config["services"]
     assert "profiles" not in services["backend"]
-    assert services["chat-ui"]["profiles"] == ["ui"]
+    assert set(services) == {"backend", "admin-ui"}
     assert services["admin-ui"]["profiles"] == ["admin"]
     for service in services.values():
         assert all(port.startswith("127.0.0.1:") for port in service["ports"])
@@ -18,7 +18,6 @@ def test_compose_exposure_and_hardening():
             assert volume["read_only"]
             assert volume["target"] == "/var/lib/gateway"
             assert volume["source"] != "."
-    assert not services["chat-ui"].get("volumes")
 
 
 def test_docker_context_is_allowlisted_and_runtime_minimal():

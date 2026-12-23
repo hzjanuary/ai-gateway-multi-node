@@ -8,7 +8,7 @@ Release target: separate early source preview after verification; do not reuse M
 
 ## 1. Outcome
 
-Turn the current easyResearchAssistant prototype into an independently useful, **self-hosted LLM inference gateway**: a small, secure API that routes explicitly authorized requests across configured, real provider endpoints with bounded health/cooldown, correct streaming, truthful failures and audit-safe observability. Keep the optional chat/admin experiences but remove them from the mandatory runtime and security perimeter.
+Turn the current easyResearchAssistant prototype into an independently useful, **self-hosted LLM inference gateway**: a small, secure API that routes explicitly authorized requests across configured, real provider endpoints with bounded health/cooldown, correct streaming, truthful failures and audit-safe observability. Keep the optional admin dashboard separate from the headless inference runtime.
 
 This is a gateway, **not** a LangGraph multi-agent OS. Multi-provider authorization and reliable response semantics are the product; do not add agents, RAG vectors, Kubernetes or unnecessary databases as an OSS checkbox.
 
@@ -27,7 +27,7 @@ Re-evaluate against actual local HEAD before editing; do not claim these defects
 
 ### Preserve
 - FastAPI API-first provider routing, Cloudflare Workers AI and Ollama support, selection strategies, bounded cooldown/circuit-breaker ideas, usage/status monitoring and SSE.
-- Optional authenticated chat UI and administrative dashboard as separate profiles or distributions.
+- Optional authenticated admin dashboard; consumer inference stays on API/CLI.
 - Optional web research plugin with actual source URLs and explicit network use.
 
 ### Improve

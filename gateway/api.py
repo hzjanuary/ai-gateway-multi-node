@@ -2,14 +2,17 @@
 
 import asyncio
 import json
+import os
 import secrets
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import aclosing, asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
 from fastapi import Depends, FastAPI, Query, Request, Security
+from fastapi import Path as PathParameter
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -17,8 +20,10 @@ from pydantic import BaseModel, ConfigDict
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from gateway import __version__
-from gateway.config import Settings, load_settings, token_hash, valid_token
+from gateway.config import ConfigError, Settings, load_settings, token_hash, valid_token
 from gateway.models import CompletionResponse, ErrorEnvelope, GatewayError, InferenceRequest, Usage
+from gateway.presets import HOSTED
+from gateway.registry import HostedNodeInput, Registry
 from gateway.router import Router
 
 
@@ -66,10 +71,28 @@ class BodyLimit:
         await self.app(scope, replay, safe_send)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    *,
+    registry_dir: Path | None = None,
+    settings_dir: Path | None = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        configured = settings or load_settings()
+        location = registry_dir
+        if location is None and os.environ.get("GATEWAY_PROVIDER_REGISTRY_DIR"):
+            location = Path(os.environ["GATEWAY_PROVIDER_REGISTRY_DIR"])
+        registry = (
+            Registry.open(location, settings, settings_dir=settings_dir)
+            if location is not None
+            else None
+        )
+        app.state.registry = registry
+        configured = (
+            registry.settings(registry.providers)
+            if registry
+            else (settings or load_settings(settings_dir))
+        )
         # No proxy env, redirects, retries or auto network probes.
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(configured.attempt_seconds),
@@ -260,6 +283,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     admin = [Depends(admin_auth)]
+
+    @app.get("/v1/admin/provider-registry", dependencies=admin)
+    async def managed_registry(request: Request) -> dict[str, object]:
+        registry: Registry | None = request.app.state.registry
+        return {
+            "enabled": registry is not None,
+            "presets": list(HOSTED),
+            "providers": registry.metadata() if registry else [],
+        }
+
+    @app.put(
+        "/v1/admin/provider-registry/{node_id}",
+        dependencies=admin,
+        responses={409: {"model": ErrorEnvelope, "description": "Conflict"}},
+    )
+    async def put_managed_node(
+        node_id: Annotated[str, PathParameter(pattern=r"^[a-zA-Z0-9_-]{1,64}$")],
+        body: HostedNodeInput,
+        request: Request,
+    ) -> dict[str, bool]:
+        registry: Registry | None = request.app.state.registry
+        if not registry:
+            raise GatewayError("provider_registry_disabled", 503)
+        current = router(request)
+        if current.active:
+            raise GatewayError("requests_active", 409)
+        if not body.confirm or not body.billing_approved:
+            raise GatewayError("confirmation_required", 422)
+        try:
+            registry.save(current, node_id, body)
+        except ConfigError:
+            raise GatewayError("provider_registry_save_failed", 422) from None
+        current.audit(request.state.request_id, "provider_registry_saved", node_id)
+        return {"saved": True, "network_verified": False}
 
     @app.get("/v1/status", dependencies=admin)
     @app.get("/v1/providers", dependencies=admin)

@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from gateway.presets import ProviderType
+
 
 class InferenceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -17,6 +19,7 @@ class InferenceRequest(BaseModel):
     allow_policy_fallback: bool = False
     max_attempts: int = Field(default=1, ge=1, le=3)
     web_enrichment: bool = False
+    opencode_session: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{8,128}$")
 
 
 class Usage(BaseModel):
@@ -62,7 +65,7 @@ class GatewayError(Exception):
 class CompletionResponse(BaseModel):
     response: str
     provider: str
-    provider_type: Literal["cloudflare", "ollama"]
+    provider_type: ProviderType
     model: str
     request_id: str
     attempts: int

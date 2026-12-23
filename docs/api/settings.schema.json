@@ -11,7 +11,13 @@
         "type": {
           "enum": [
             "cloudflare",
-            "ollama"
+            "ollama",
+            "groq",
+            "openrouter",
+            "openai",
+            "anthropic",
+            "google",
+            "opencode_go"
           ],
           "title": "Type",
           "type": "string"

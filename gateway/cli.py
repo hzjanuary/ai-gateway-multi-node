@@ -33,7 +33,7 @@ def parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     ui = sub.add_parser("ui")
-    ui.add_argument("role", choices=["chat", "admin"])
+    ui.add_argument("role", choices=["admin"])
     ui.add_argument("--host", default="127.0.0.1")
     ui.add_argument("--port", type=int)
     for command in ("request", "metrics", "reset"):
@@ -43,6 +43,7 @@ def parser() -> argparse.ArgumentParser:
         if command == "request":
             action.add_argument("--prompt-file", type=Path, help="Otherwise read prompt from stdin")
             action.add_argument("--provider")
+            action.add_argument("--opencode-session")
             action.add_argument("--max-tokens", type=int, default=512)
             action.add_argument("--stream", action="store_true")
             action.add_argument("--allow-fallback", action="store_true")
@@ -84,8 +85,29 @@ def run(args: argparse.Namespace) -> int:
             )
         )
         return 0
-    settings = load_settings(directory)
+    if args.command == "serve":
+        import uvicorn
+
+        from gateway.api import create_app
+
+        uvicorn.run(
+            create_app(settings_dir=directory),
+            host=args.host,
+            port=args.port,
+            access_log=False,
+            proxy_headers=False,
+            workers=1,
+        )
+        return 0
+    location = os.environ.get("GATEWAY_PROVIDER_REGISTRY_DIR")
     if args.command in ("doctor", "provider"):
+        if location:
+            from gateway.registry import Registry
+
+            registry = Registry.open(Path(location), settings_dir=directory)
+            settings = registry.settings(registry.providers)
+        else:
+            settings = load_settings(directory)
         result: dict[str, object] = {
             "network_calls": 0,
             "metadata_validation": "local_configuration_only",
@@ -100,22 +122,9 @@ def run(args: argparse.Namespace) -> int:
         }
         print(json.dumps(result, indent=2))
         return 0 if settings.inference_hash else 1
-    if args.command == "serve":
-        import uvicorn
-
-        from gateway.api import create_app
-
-        uvicorn.run(
-            create_app(settings),
-            host=args.host,
-            port=args.port,
-            access_log=False,
-            proxy_headers=False,
-            workers=1,
-        )
-        return 0
     if args.command == "ui":
-        if args.role == "admin" and not settings.admin_hash:
+        settings = load_settings(directory)
+        if not settings.admin_hash:
             raise ConfigError("Admin UI disabled: no private admin hash")
         # Streamlit resolves credential/config paths on import and during startup.
         with _streamlit_home():
@@ -124,7 +133,6 @@ def run(args: argparse.Namespace) -> int:
             except ImportError as exc:
                 raise ConfigError("Install the locked ui extra first") from exc
             entry = Path(__file__).with_name("ui.py")
-            os.environ["GATEWAY_UI_ROLE"] = args.role
             os.environ["GATEWAY_CONFIG_DIR"] = str(directory)
             sys.argv = [
                 "streamlit",
@@ -133,7 +141,7 @@ def run(args: argparse.Namespace) -> int:
                 "--server.address",
                 args.host,
                 "--server.port",
-                str(args.port or (8502 if args.role == "admin" else 8501)),
+                str(args.port or 8502),
                 "--server.headless",
                 "true",
                 "--global.developmentMode",
@@ -142,6 +150,18 @@ def run(args: argparse.Namespace) -> int:
                 "none",
                 "--browser.gatherUsageStats",
                 "false",
+                "--client.toolbarMode",
+                "minimal",
+                "--theme.base",
+                "dark",
+                "--theme.primaryColor",
+                "#50DAD1",
+                "--theme.backgroundColor",
+                "#101826",
+                "--theme.secondaryBackgroundColor",
+                "#1C293A",
+                "--theme.textColor",
+                "#E9F0FA",
             ]
             streamlit_cli.main()
         return 0
@@ -167,6 +187,8 @@ def run(args: argparse.Namespace) -> int:
                 "max_attempts": args.max_attempts,
                 "web_enrichment": args.web_enrichment,
             }
+            if args.opencode_session:
+                payload["opencode_session"] = args.opencode_session
             if args.stream:
                 with client.stream(
                     "POST", args.url + "/v1/inference", headers=headers, json=payload

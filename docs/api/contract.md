@@ -15,15 +15,26 @@ contract labels do not alter numeric HTTP statuses, validation or ErrorEnvelope.
 `GET /v1/models`: inference token, registered public provider IDs/models only.
 All `/v1/status`, `/v1/providers`, `/v1/monitoring/*` and strategy/reset routes:
 admin Bearer token only. Missing admin hash means 503/disabled, never grant access.
-No log deletion or arbitrary endpoint-management API. Provider edits require a
-private config edit and restart. `/v1/providers/reset` requires `{"confirm":true}`,
+Stats add configuration readiness, admitted request counts/outcomes, observed
+mean elapsed time (nullable until a request finishes), and configured/local
+quota limits. Per-node fields include settled-attempt sample count and mean
+elapsed milliseconds (null with no samples). Measured elapsed time includes
+failed and cancelled attempts; no percentile, time-to-first-token, account-wide
+balance, or live health is inferred.
+No log deletion or arbitrary endpoint-management API. The legacy static registry
+requires a private config edit and restart. The optional managed registry exposes
+`GET /v1/admin/provider-registry` and `PUT /v1/admin/provider-registry/{node_id}` to
+the admin token only. Writes require an idle gateway and explicit billing/transfer
+confirmation; responses expose no keys or endpoint details and never verify live
+credentials. See [Docker admin setup](../hosted-providers.md). `/v1/providers/reset` requires `{"confirm":true}`,
 rejects active requests and never resets quota reservations.
 
 Inference JSON: prompt (1..32000 characters), optional system_prompt (<=4000),
 max_tokens (1..4096, default 512), temperature (0..2), stream (default false),
 optional provider (registered ID), allow_fallback (default false),
 allow_policy_fallback (default false), max_attempts
-(1..3, default 1), web_enrichment (default false). Global input body cap: 64 KiB.
+(1..3, default 1), web_enrichment (default false), and optional opencode_session
+(the original stable coding conversation ID; forwarded only to OpenCode Go). Global input body cap: 64 KiB.
 Global deadline, attempt count, concurrent requests and conservative output token
 reservations apply across all attempts; max_tokens is reserved for each attempt.
 Actual input/output usage is nullable when a provider does not report it.
@@ -50,7 +61,10 @@ is required unless the operator lists the target in the source node fallback_to
 and the request also sets allow_policy_fallback:true. This permits deliberately
 authorized Cloudflare-to-Ollama fallback without changing privacy/cost by default. 429
 opens cooldown and stops this request (no account rotation). 401/403, billing,
-schema/model/request/policy/refusal never fallback. No default remote or paid node.
+schema/model/request/policy/refusal never fallback. Newly supported hosted presets
+are excluded from implicit selection. An explicit ID is required to start on
+one; any fallback involving one requires the operator's named target and both
+request consent flags even when policy and billing labels match.
 
 ```mermaid
 stateDiagram-v2

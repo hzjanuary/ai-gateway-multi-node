@@ -1,0 +1,11 @@
+# Explicit opt-in: only the backend gains a private writable store.
+services:
+  backend:
+    environment:
+      GATEWAY_PROVIDER_REGISTRY_DIR: /var/lib/gateway-providers
+    volumes:
+      - type: bind
+        source: ${GATEWAY_REGISTRY_HOST_DIR:-./.local/provider-registry}
+        target: /var/lib/gateway-providers
+        bind:
+          create_host_path: false

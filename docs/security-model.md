@@ -1,7 +1,7 @@
 # Security model
 
 Trust boundary: one operator-owned process, one inference secret, a distinct optional
-admin secret and a static private provider registry. No multi-tenant isolation or
+admin secret, a static private provider registry and an optional backend-only managed registry. No multi-tenant isolation or
 SLA. Host administrators, the process owner, container daemon and configured
 upstream operators are trusted. An inference caller is not an administrator.
 
@@ -17,8 +17,15 @@ when a UI session exists. Tokens are role-specific; admin cannot infer.
 
 Public routes expose only liveness, boolean configuration readiness, version and
 static OpenAPI. Admin routes expose sanitized metadata/counters and a bounded
-100-entry event buffer. There is no log file reader/deletion endpoint, arbitrary
-upstream URL/header/model request field, public registry mutation or debug mode.
+100-entry event buffer. The optional hosted registry is separately mounted with write access to the
+backend only; the ordinary configuration stays read-only. Keys are write-only in
+admin responses and stored in the same owner-only 0600 local trust boundary as
+static credentials. They are not encrypted at rest by the application. Retain
+TLS and disk/backup encryption where policy requires it. There is no arbitrary
+upstream URL/header/model request field, public registry mutation or debug mode. The managed API accepts fixed HTTPS
+presets only, with independent admin auth, no application browser-local credential storage, and
+explicit approval of upstream data transfer and billing. Saving never probes the
+provider or refunds quota reservations.
 Pydantic validation details are replaced with fixed messages to avoid input echo.
 
 Cloudflare uses fixed HTTPS origin and per-account paths. Ollama requires literal

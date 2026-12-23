@@ -433,8 +433,6 @@ def main():
                     "-f",
                     str(source / "docker-compose.yml"),
                     "--profile",
-                    "ui",
-                    "--profile",
                     "admin",
                     "config",
                     "--format",
@@ -445,6 +443,7 @@ def main():
                 check=True,
             )
             composed = json.loads(compose.stdout)
+            assert set(composed["services"]) == {"backend", "admin-ui"}
             for service in composed["services"].values():
                 assert all(port["host_ip"] == "127.0.0.1" for port in service["ports"])
             checks["compose_all_profiles_loopback"] = True
@@ -461,40 +460,40 @@ def main():
                 hash_file = ui_private / "settings.json"
                 hash_file.write_text(json.dumps({"admin_hash": cfg["admin_hash"]}))
                 hash_file.chmod(0o600)
-                for role, port in [("chat", 8501), ("admin", 8502)]:
-                    name = prefix + "-ui-" + role
-                    names.append(name)
-                    run(
-                        [
-                            "docker",
-                            "run",
-                            "-d",
-                            "--name",
-                            name,
-                            "--network",
-                            "none",
-                            "--user",
-                            f"{uid}:{gid}",
-                            "--read-only",
-                            "--cap-drop",
-                            "ALL",
-                            "--security-opt",
-                            "no-new-privileges:true",
-                            "--tmpfs",
-                            "/tmp",
-                            "--mount",
-                            f"type=bind,source={ui_private},target=/state,readonly",
-                            "--env",
-                            "GATEWAY_CONFIG_DIR=/state",
-                            args.image,
-                            "ui",
-                            role,
-                            "--host",
-                            "0.0.0.0",
-                        ]
-                    )
-                    wait_health(name, port, "/_stcore/health")
-                checks["actual_image_chat_and_admin_ui_startup"] = True
+                role, port = "admin", 8502
+                name = prefix + "-ui-" + role
+                names.append(name)
+                run(
+                    [
+                        "docker",
+                        "run",
+                        "-d",
+                        "--name",
+                        name,
+                        "--network",
+                        "none",
+                        "--user",
+                        f"{uid}:{gid}",
+                        "--read-only",
+                        "--cap-drop",
+                        "ALL",
+                        "--security-opt",
+                        "no-new-privileges:true",
+                        "--tmpfs",
+                        "/tmp",
+                        "--mount",
+                        f"type=bind,source={ui_private},target=/state,readonly",
+                        "--env",
+                        "GATEWAY_CONFIG_DIR=/state",
+                        args.image,
+                        "ui",
+                        role,
+                        "--host",
+                        "0.0.0.0",
+                    ]
+                )
+                wait_health(name, port, "/_stcore/health")
+                checks["actual_image_admin_ui_startup"] = True
             result["status"] = "PASS"
     except Exception as exc:
         for container in names:
