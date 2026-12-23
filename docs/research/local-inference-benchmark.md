@@ -55,9 +55,17 @@ downloads about 1.17 GB; optional `--quant fp16` adds about 1.27 GB. Keep that
 cache and the generated JSON outside the repo, and terminate the Colab session
 after testing.
 
-No genuine llama.cpp CPU/CUDA measurements were obtained in this run; the
-binary acquisition timed out. The output measures neither language quality nor
-token accuracy, and does not justify changing a production provider model.
+The CPU pilot on a shared Linux x86-64 AMD EPYC 7763 VM used the official
+[llama.cpp b7845 release](https://github.com/ggml-org/llama.cpp/releases/tag/b7845)
+(source `be8890e7217982fc02da568bc3955e9416d0e5d0`). The Ubuntu x64 archive matched
+SHA-256 `b9140f062093b47976a6dcd0ecffa814597a1d989ab49544d2f8a5851de98b73` and the
+491,400,032-byte Q4_K_M file passed its own independent size and hash checks.
+Nevertheless, the benchmark emitted no usable timing before the 240-second
+watchdog. A separate 45-second `pp8/tg4` one-repeat diagnostic loaded the CPU
+backend but did not complete. This shared VM result is inconclusive; it is not
+a performance result or evidence of model failure. CUDA has not been measured
+here. No cross-quantization comparison or language-quality assessment was made,
+and these results do not justify changing a production provider model.
 
 Sources: [official Qwen revision](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67),
 [llama-bench documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/llama-bench).
