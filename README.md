@@ -16,6 +16,20 @@ credential, paid call, web search or dashboard is enabled by installation.
 [Documentation](docs/architecture.md) · [Contributing](CONTRIBUTING.md) ·
 [Issues](https://github.com/hzjanuary/ai-gateway-multi-node/issues) · [Security](SECURITY.md)
 
+## Admin dashboard preview
+
+![Actual admin browser frames showing provider metrics and an applied routing strategy change](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/f7b67ffee7af85709b2f9afd750f3c78495d7d6f/ai-gateway/usage.gif)
+
+Captured in Chromium from the current main branch running locally with upstream
+Streamlit 1.66.1. This developer preview shows existing admin controls and metrics
+from a synthetic Ollama-shaped loopback fixture. It demonstrates an in-memory
+routing strategy change, and no circuit reset was run. No model or external
+provider was used. This is neither verification of the pinned release wheel or
+container nor live provider validation under GW-20.
+
+The [documentation media](https://github.com/hzjanuary/oss-demo-media/tree/f7b67ffee7af85709b2f9afd750f3c78495d7d6f/ai-gateway)
+are pinned and hosted separately from the source and container.
+
 ## Security Notice — Review Before Self-Hosting
 
 This is an **early open-source preview for development, experimentation and
