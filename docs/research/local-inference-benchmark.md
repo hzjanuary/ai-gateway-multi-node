@@ -80,9 +80,24 @@ Linux CUDA archive for that pin. If selecting a different upstream build, use
 that same revision for any planned CPU/T4 comparison and hold the model and
 workload fixed.
 
-There is no measured CPU/T4 speedup, cross-quantization throughput comparison,
-or language-quality assessment. These outcomes do not justify changing a
-production provider model.
+These original attempts produced no measured CPU/T4 speedup, cross-quantization throughput comparison, or language-quality assessment. They did not justify changing a production provider model. The subsequent measured CUDA comparison is documented below.
 
 Sources: [official Qwen revision](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67),
 [llama-bench documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/llama-bench).
+
+## Measured Colab T4 Q4/Q8 follow-up (December 23, 2026)
+
+[Reproducible Colab notebook](../../notebooks/gateway_quantization_t4.ipynb) · [Raw measured evidence](gateway-q4-q8-t4.json).
+
+Replaced the timed-out source compile with the official [llama.cpp b13649 release](https://github.com/ggml-org/llama.cpp/releases/tag/b13649) (commit `0dc1839057881c3e00f5dcfc8f957153586b2d6d`), its published CUDA 12.8 Linux x64 binary and runtime bundle. Verified both asset SHA-256s and each GGUF size/hash against its pinned publisher revision. T4 compute capability 7.5 and driver 580.82.07; CUDA driver API 13.0; CUDA runtime 12.8. All experiments used one disposable Colab session. Native warmup was enabled; pp128 and tg32, five repeats, 2 CPU threads, batch 512/ubatch 128, requested 99 GPU layers. Verbose logs explicitly confirmed CUDA0 T4 and **25/25 layers offloaded** for both variants.
+
+| Quantization | File size (bytes) | CUDA model buffer (MiB) | Prefill mean ± SD (tok/s) | Decode mean ± SD (tok/s) |
+|---|---:|---:|---:|---:|
+| Q4_K_M | 491,400,032 | 373.73 | 4,607.84 ± 296.53 | 288.42 ± 39.24 |
+| Q8_0 | 675,710,816 | 500.84 | 4,704.66 ± 292.42 | 279.17 ± 19.43 |
+
+Q4 occupies about 27% fewer on-disk bytes; the native logger reports a smaller model buffer, not total peak VRAM. Q8 had slightly higher observed prefill mean, and Q4 slightly higher decode mean; these differences are small relative to the observed repeat variation. This is one tiny model on one host, in fixed order, not a statistical performance or quality recommendation. Samples and timings are retained in the JSON.
+
+The initial non-verbose processes returned native timing rows but failed the strict evidence gate because explicit full-offload logs were absent. Those raw measurements are kept separately, excluded from the verified comparison. The cold eight-token run is also excluded. The successful verbose repeat used cached, checksum-verified models; no new build or different backend. A later producer can run the updated notebook directly without the original verification mistake.
+
+These are local native timings, not gateway-user latency, CPU/GPU speedup, peak GPU memory, energy, or language-quality results. GW-20 remains blocked; no live provider requests, production config changes, or security-gate changes. Runtime disconnected after preserving evidence.
