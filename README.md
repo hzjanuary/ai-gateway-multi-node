@@ -44,6 +44,26 @@ newer Amazon Linux candidate and its independent release requirements.
 **Release decisions and measured limitations:** [verification](docs/release/verification.md).
 Source readiness and image security approval are independent. No availability SLA.
 
+## Gateway in action
+
+![Offline gateway CLI result showing one request routed to a synthetic Ollama fixture](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/ai-gateway/overview.png)
+
+<details>
+<summary>Play the 10-second CLI walkthrough</summary>
+
+![Animated CLI walkthrough: check configuration, send a local request, and read its fixture response](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/ai-gateway/usage.gif)
+
+</details>
+
+The real CLI sent one request through FastAPI to a synthetic Ollama-shaped
+endpoint on localhost. No model ran and no external provider was contacted.
+This walkthrough does not validate live provider access under GW-20.
+
+The [documentation media](https://github.com/hzjanuary/oss-demo-media/tree/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/ai-gateway)
+are pinned and hosted separately from the source and container. The PNG is
+54,069 bytes (`b61463a7d278c9ce7d348469ede27424da18e6803e3c31bafbe7c6d0bb2f2c82`);
+the GIF is 213,258 bytes (`43e0a170db10fe4f87a24e63bc4a5811223c5db09d7aa47225e8db8a11a90528`).
+
 ## Local installation
 
 Python 3.12 or 3.13 is recommended. The container build targets Linux amd64
