@@ -18,14 +18,7 @@ credential, paid call, web search or dashboard is enabled by installation.
 
 ## Admin dashboard preview
 
-![Actual Gateway administration screen showing metrics for a synthetic local provider](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/f7b67ffee7af85709b2f9afd750f3c78495d7d6f/ai-gateway/overview.png)
-
-<details>
-<summary>Play the 9-second admin walkthrough</summary>
-
 ![Actual admin browser frames showing provider metrics and an applied routing strategy change](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/f7b67ffee7af85709b2f9afd750f3c78495d7d6f/ai-gateway/usage.gif)
-
-</details>
 
 Captured in Chromium from the current main branch running locally with upstream
 Streamlit 1.66.1. This developer preview shows existing admin controls and metrics
