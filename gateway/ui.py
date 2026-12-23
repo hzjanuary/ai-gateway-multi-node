@@ -21,6 +21,12 @@ def node_admin(client: httpx.Client, url: str, headers: dict[str, str]) -> None:
             "Registry editing is off. Enable the private Docker registry mount to manage keys here."
         )
         return
+    notice = st.session_state.pop("hosted_notice", None)
+    if notice:
+        success, message = notice
+        (st.success if success else st.error)(message)
+    epoch: int = st.session_state.get("hosted_epoch", 0)
+    key_widget = f"hosted-provider-key-{epoch}"
     nodes = {p["id"]: p for p in data["providers"]}
     selection = st.selectbox(
         "Node to manage", [None, *nodes], format_func=lambda item: item or "Add a node"
@@ -36,7 +42,11 @@ def node_admin(client: httpx.Client, url: str, headers: dict[str, str]) -> None:
             )
         model = st.text_input("Exact upstream model ID", value=current.get("model", ""))
         key = st.text_input(
-            "API key (blank keeps current key)", type="password", max_chars=2048, autocomplete="off"
+            "API key (blank keeps current key)",
+            type="password",
+            max_chars=2048,
+            autocomplete="off",
+            key=key_widget,
         )
         enabled = st.checkbox(
             "Enable node for explicit inference routing", value=current.get("authorized", False)
@@ -67,34 +77,47 @@ def node_admin(client: httpx.Client, url: str, headers: dict[str, str]) -> None:
         saved = st.form_submit_button("Save node (no test request)")
     if not saved:
         return
-    if not node_id or not node_id.isascii() or not all(c.isalnum() or c in "_-" for c in node_id):
-        st.error("Use a valid node ID.")
-        return
-    changed = client.put(
-        url + f"/v1/admin/provider-registry/{node_id}",
-        headers=headers,
-        json={
-            "type": kind,
-            "model": model,
-            "api_token": key or None,
-            "authorized": enabled,
-            "policy_group": policy,
-            "fallback_to": [t.strip() for t in targets.split(",") if t.strip()],
-            "max_concurrent": concurrent,
-            "call_limit": calls,
-            "token_limit": tokens,
-            "billing_approved": approved,
-            "confirm": True,
-            "forget_key": forget,
-        },
-    )
-    if changed.status_code == 200:
-        st.session_state["hosted_notice"] = "Saved. No provider request was sent."
+    # Streamlit's clear_on_submit is primarily a browser behavior. Remove the
+    # submitted key from server-side widget state too, and remount the input
+    # before sending another render, on both successful and failed writes.
+    st.session_state.pop(key_widget, None)
+    st.session_state["hosted_epoch"] = epoch + 1
+
+    def finish(success: bool, message: str) -> None:
+        st.session_state["hosted_notice"] = (success, message)
         st.rerun()
+
+    if not node_id or not node_id.isascii() or not all(c.isalnum() or c in "_-" for c in node_id):
+        finish(False, "Use a valid node ID.")
+        return
+    try:
+        changed = client.put(
+            url + f"/v1/admin/provider-registry/{node_id}",
+            headers=headers,
+            json={
+                "type": kind,
+                "model": model,
+                "api_token": key or None,
+                "authorized": enabled,
+                "policy_group": policy,
+                "fallback_to": [t.strip() for t in targets.split(",") if t.strip()],
+                "max_concurrent": concurrent,
+                "call_limit": calls,
+                "token_limit": tokens,
+                "billing_approved": approved,
+                "confirm": True,
+                "forget_key": forget,
+            },
+        )
+    except httpx.HTTPError:
+        finish(False, "Gateway connection failed.")
+        return
+    if changed.status_code == 200:
+        finish(True, "Saved. No provider request was sent.")
     elif changed.status_code == 409:
-        st.error("Requests are still active. Retry once they have finished.")
+        finish(False, "Requests are still active. Retry once they have finished.")
     else:
-        st.error("Could not save. Check the node ID, model, approval and key.")
+        finish(False, "Could not save. Check the node ID, model, approval and key.")
 
 
 def main(role: str | None = None) -> None:
@@ -128,9 +151,6 @@ def main(role: str | None = None) -> None:
                 if response.status_code != 200:
                     st.error("Backend denied administration.")
                     st.stop()
-                notice = st.session_state.pop("hosted_notice", None)
-                if notice:
-                    st.success(notice)
                 node_admin(client, url, headers)
                 st.json(response.json())
                 logs = client.get(url + "/v1/monitoring/logs", headers=headers)

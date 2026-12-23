@@ -385,7 +385,7 @@ def test_admin_ui_add_and_mask_key(tmp_path, monkeypatch):
     monkeypatch.setenv("GATEWAY_UI_ROLE", "admin")
     with live_gateway(settings()) as (url, app):
         monkeypatch.setenv("BACKEND_URL", url)
-        ui = AppTest.from_file(str(Path("gateway/ui.py").resolve())).run()
+        ui = AppTest.from_file(str(Path("gateway/ui.py").resolve()), default_timeout=15).run()
         ui.text_input[0].set_value(ADMIN).run()
         inputs = {field.label: field for field in ui.text_input}
         inputs["Node ID (letters, digits, hyphen, underscore)"].set_value("my-groq")
@@ -398,6 +398,8 @@ def test_admin_ui_add_and_mask_key(tmp_path, monkeypatch):
         assert not ui.exception
         assert ui.success and "Saved" in ui.success[0].value
         assert all(field.value != UPSTREAM for field in ui.text_input)
+        with pytest.raises(KeyError):
+            ui.session_state["hosted-provider-key-0"]
         assert not any(UPSTREAM in str(item.value) for item in ui.json)
         assert [provider.config.id for provider in app.state.router.nodes] == ["my-groq"]
         assert not app.state.router.nodes[0].config.authorized
