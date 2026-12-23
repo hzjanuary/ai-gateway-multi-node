@@ -15,6 +15,9 @@ contract labels do not alter numeric HTTP statuses, validation or ErrorEnvelope.
 `GET /v1/models`: inference token, registered public provider IDs/models only.
 All `/v1/status`, `/v1/providers`, `/v1/monitoring/*` and strategy/reset routes:
 admin Bearer token only. Missing admin hash means 503/disabled, never grant access.
+Stats add configuration readiness, admitted request counts/outcomes, observed
+mean elapsed time (nullable until a request finishes), and configured/local
+quota limits. They do not claim account-wide balances or live provider health.
 No log deletion or arbitrary endpoint-management API. The legacy static registry
 requires a private config edit and restart. The optional managed registry exposes
 `GET /v1/admin/provider-registry` and `PUT /v1/admin/provider-registry/{node_id}` to

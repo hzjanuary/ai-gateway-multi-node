@@ -20,7 +20,7 @@ the separate registry volume:
    ```
 
 4. Open http://127.0.0.1:8502 and log in with the separate admin token. Add a
-   stable node ID, choose a provider, and enter its exact model ID and API key.
+   stable node ID under **Providers**, choose a provider, and enter its exact model ID and API key.
    Set call/output token/concurrency limits and confirm the model's billing and
    data policy. Leave unchecked until you are ready to enable inference. Saving
    checks the registry offline; it does not validate the API key with the provider.
@@ -64,8 +64,7 @@ should only be made while the backend is stopped.
 OpenCode Go is for authorized coding-agent traffic. Use a genuine stable
 conversation ID supplied by the calling coding agent as `opencode_session`, not
 a generated or copied account/session credential; the gateway forwards it only
-to Go as `x-opencode-session`. The generic Streamlit chat intentionally omits
-OpenCode Go. Review Use balance (including defaults for Teams) and workspace
+to Go as `x-opencode-session`. Use the authenticated API or CLI; there is no end-user chat surface. Review Use balance (including defaults for Teams) and workspace
 budgets before enabling the node if you want to avoid account overage. The
 gateway cannot enforce or verify subscription configuration or dollar budgets.
 

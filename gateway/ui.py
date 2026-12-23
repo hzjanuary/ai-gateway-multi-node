@@ -1,11 +1,12 @@
-"""Optional Streamlit views. No server-side inference token is supplied to browsers."""
+"""Optional, admin-only Streamlit dashboard."""
 
 import os
 import secrets
+from typing import Any
 
 import httpx
 
-from gateway.config import ConfigError, load_settings, token_hash
+from gateway.config import ConfigError, load_settings, token_hash, valid_token
 
 
 def node_admin(client: httpx.Client, url: str, headers: dict[str, str]) -> None:
@@ -120,93 +121,164 @@ def node_admin(client: httpx.Client, url: str, headers: dict[str, str]) -> None:
         finish(False, "Could not save. Check the node ID, model, approval and key.")
 
 
-def main(role: str | None = None) -> None:
+def provider_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        {
+            "Node": n["id"],
+            "Provider": n["type"],
+            "Model": n["model"],
+            "Enabled": n["authorized"],
+            "Available": n["available"],
+            "Circuit": n["circuit"],
+            "Cooldown (s)": n["cooldown_seconds"],
+            "Calls / limit": f'{n["calls"]:,} / {n["call_limit"]:,}',
+            "Reserved output / limit": f'{n["reserved_tokens"]:,} / {n["token_limit"]:,}',
+            "Active / limit": f'{n["in_flight"]:,} / {n["concurrency_limit"]:,}',
+            "Failed attempts": n["failures"],
+            "Last error": n["last_error"] or "None",
+        }
+        for n in data["providers"]
+    ]
+
+
+def dashboard(
+    client: httpx.Client, url: str, headers: dict[str, str], stats: dict[str, Any]
+) -> None:
     import streamlit as st
 
-    role = role or os.environ.get("GATEWAY_UI_ROLE", "chat")
-    st.set_page_config(page_title=f"AI Gateway Multi-Node · {role}")
-    st.title(
-        "AI Gateway Multi-Node · Administration" if role == "admin" else "AI Gateway Multi-Node"
+    counts = stats["requests"]
+    latency = counts["average_elapsed_ms"]
+    st.subheader("Gateway overview")
+    st.caption(
+        "Readiness checks local configuration and circuits, not live providers. "
+        "Counters and quotas reset when the gateway process restarts."
     )
-    expected = None
-    if role == "admin":
-        try:
-            expected = load_settings().admin_hash
-        except ConfigError:
-            st.error("Admin UI disabled: invalid private configuration.")
-            st.stop()
-        if not expected:
-            st.error("Admin UI disabled: no admin secret configured.")
-            st.stop()
-    token = st.text_input("Admin token" if role == "admin" else "Inference token", type="password")
-    if not token or (expected and not secrets.compare_digest(token_hash(token), expected)):
-        st.info("A valid role token is required.")
+    for tile, (name, value) in zip(
+        st.columns(4),
+        [
+            ("Readiness", "Ready" if stats["configuration_ready"] else "Not ready"),
+            ("Requests started", counts["started"]),
+            ("Failed requests", counts["failed"]),
+            ("Average elapsed", f"{latency:,.1f} ms" if latency is not None else "Not measured"),
+        ],
+        strict=True,
+    ):
+        tile.metric(name, value)
+    st.caption(
+        f'{counts["completed"]:,} completed · {counts["cancelled"]:,} cancelled · '
+        f'{stats["active_requests"]:,} active · {stats["web_queries"]:,} web queries'
+    )
+    st.subheader("Provider circuits and quotas")
+    if rows := provider_rows(stats):
+        st.dataframe(rows, hide_index=True, width="stretch")
+    else:
+        st.info("No providers registered.")
+    st.caption("Quota counters are local reservations, not provider bills or account balances.")
+    st.subheader("Recent events")
+    logs = client.get(url + "/v1/monitoring/logs", headers=headers)
+    if logs.status_code != 200:
+        st.warning("Recent events are unavailable.")
+    else:
+        records = logs.json()["logs"]
+        if records:
+            st.dataframe(list(reversed(records)), hide_index=True, width="stretch")
+        else:
+            st.caption("No events recorded yet. Prompts, responses and API keys are never shown.")
+
+
+def settings_tab(
+    client: httpx.Client, url: str, headers: dict[str, str], stats: dict[str, Any]
+) -> None:
+    import streamlit as st
+
+    st.subheader("Routing controls")
+    st.caption("Routing changes take effect immediately and reset on gateway restart.")
+    strategies = ["round_robin", "least_used", "random"]
+    strategy = st.selectbox(
+        "Selection strategy", strategies, index=strategies.index(stats["strategy"])
+    )
+    if st.button("Apply strategy"):
+        changed = client.post(url + f"/v1/providers/strategy/{strategy}", headers=headers)
+        if changed.status_code == 200:
+            st.success("Selection strategy updated.")
+        else:
+            st.error("Strategy change denied.")
+    confirmed = st.checkbox("Confirm circuit reset; quota reservations remain spent")
+    if st.button("Reset circuits", disabled=not confirmed):
+        changed = client.post(
+            url + "/v1/providers/reset", headers=headers, json={"confirm": confirmed}
+        )
+        if changed.status_code == 200:
+            st.success("Circuits reset.")
+        else:
+            st.error("Reset denied or requests are still active.")
+    st.subheader("Runtime policy")
+    st.caption("These controls are owned by the host configuration and are read-only here.")
+    limits = stats["limits"]
+    st.dataframe(
+        [
+            {"Policy": name, "Value": str(value)}
+            for name, value in (
+                ("Concurrent requests", limits["concurrent_requests"]),
+                ("Maximum attempts", limits["max_attempts"]),
+                ("Output token budget per request", limits["request_output_token_budget"]),
+                ("Request deadline (seconds)", limits["deadline_seconds"]),
+                ("Attempt deadline (seconds)", limits["attempt_seconds"]),
+                ("Circuit cooldown (seconds)", limits["cooldown_seconds"]),
+                ("Web enrichment", "Enabled" if limits["web_enrichment_enabled"] else "Disabled"),
+            )
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+
+
+def main() -> None:
+    import streamlit as st
+
+    st.set_page_config(page_title="AI Gateway Multi-Node · Administration", layout="wide")
+    st.title("AI Gateway Multi-Node")
+    st.caption("Administration only · Applications use the authenticated API or CLI.")
+    try:
+        expected = load_settings().admin_hash
+    except ConfigError:
+        st.error("Admin UI disabled: invalid private configuration.")
+        st.stop()
+    if not expected:
+        st.error("Admin UI disabled: no admin secret configured.")
+        st.stop()
+    token = st.text_input("Admin token", type="password", autocomplete="off")
+    if (
+        not token
+        or not valid_token(token)
+        or not secrets.compare_digest(token_hash(token), expected)
+    ):
+        st.info("A valid admin token is required.")
         st.stop()
     url = os.environ.get("BACKEND_URL", "http://127.0.0.1:8000")
     try:
         with httpx.Client(trust_env=False, timeout=65, follow_redirects=False) as client:
             headers = {"Authorization": f"Bearer {token}"}
-            if role == "admin":
-                response = client.get(url + "/v1/monitoring/stats", headers=headers)
-                if response.status_code != 200:
-                    st.error("Backend denied administration.")
-                    st.stop()
+            response = client.get(url + "/v1/monitoring/stats", headers=headers)
+            if response.status_code != 200:
+                st.error("Backend denied administration.")
+                st.stop()
+            stats = response.json()
+            st.button("Refresh dashboard")
+            overview, providers, settings = st.tabs(["Dashboard", "Providers", "Settings"])
+            with overview:
+                dashboard(client, url, headers, stats)
+            with providers:
+                st.subheader("Registered providers")
+                if rows := provider_rows(stats):
+                    st.dataframe(rows, hide_index=True, width="stretch")
+                st.caption(
+                    "Static nodes (including Cloudflare and Ollama) are read-only here. "
+                    "To edit them, update the private settings file on the host and restart."
+                )
                 node_admin(client, url, headers)
-                st.json(response.json())
-                logs = client.get(url + "/v1/monitoring/logs", headers=headers)
-                if logs.status_code == 200:
-                    st.json(logs.json())
-                strategy = st.selectbox(
-                    "Selection strategy", ["round_robin", "least_used", "random"]
-                )
-                if st.button("Apply strategy"):
-                    changed = client.post(
-                        url + f"/v1/providers/strategy/{strategy}", headers=headers
-                    )
-                    st.write("Updated" if changed.status_code == 200 else "Denied")
-                confirmed = st.checkbox("Confirm circuit reset; quota reservations remain spent")
-                if st.button("Reset circuits", disabled=not confirmed):
-                    changed = client.post(
-                        url + "/v1/providers/reset", headers=headers, json={"confirm": confirmed}
-                    )
-                    st.write(
-                        "Reset" if changed.status_code == 200 else "Denied or requests still active"
-                    )
-            else:
-                response = client.get(url + "/v1/models", headers=headers)
-                if response.status_code != 200:
-                    st.error("Backend denied inference access.")
-                    st.stop()
-                # Go is restricted to authorized coding clients with real session IDs.
-                choices = [m for m in response.json()["models"] if m["type"] != "opencode_go"]
-                if not choices:
-                    st.warning("No authorized providers. Ask the local operator to register one.")
-                    st.stop()
-                provider = st.selectbox("Provider", [item["provider"] for item in choices])
-                enrichment = st.checkbox(
-                    "Web enrichment (sends a bounded query externally)", value=False
-                )
-                prompt = st.chat_input("Message")
-                if prompt:
-                    result = client.post(
-                        url + "/v1/inference",
-                        headers=headers,
-                        json={
-                            "prompt": prompt,
-                            "provider": provider,
-                            "web_enrichment": enrichment,
-                            "stream": False,
-                        },
-                    )
-                    if result.status_code != 200:
-                        st.error(f"Inference failed (HTTP {result.status_code}).")
-                    else:
-                        data = result.json()
-                        st.write(data["response"])
-                        st.caption(f"{data['provider']} · {data['model']}")
-                        for source in data["sources"]:
-                            # Plain text URLs; no provider HTML or unsafe markdown interpolation.
-                            st.write(source["url"])
+            with settings:
+                settings_tab(client, url, headers, stats)
     except httpx.HTTPError:
         st.error("Gateway connection failed.")
 

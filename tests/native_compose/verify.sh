@@ -10,7 +10,7 @@ work=$(mktemp -d)
 headless="$project:headless"
 ui=gateway-ci:ui
 browser=mcr.microsoft.com/playwright:v1.66.0@sha256:b12142793c89073ba625e38174cb5b5b3229b67ab03748cba8e304acf352029b
-compose=(docker compose --project-name "$project" --env-file /dev/null -f "$work/source/docker-compose.yml" -f "$work/override.yml" --profile ui --profile admin)
+compose=(docker compose --project-name "$project" --env-file /dev/null -f "$work/source/docker-compose.yml" -f "$work/override.yml" --profile admin)
 cleanup() {
   code=$?
   trap - EXIT
@@ -66,11 +66,6 @@ services:
     environment:
       # Avoid accessing a private image home under an arbitrary runner UID.
       HOME: /tmp
-  chat-ui:
-    build: !reset null
-    image: $ui
-    ports: !reset []
-    cpus: 2
   admin-ui:
     build: !reset null
     image: $ui
@@ -112,7 +107,7 @@ def byte_limit(value):
     return int(m[1]) * {"": 1, "b": 1, "k": 1024, "m": 1048576, "g": 1073741824}[m[2]]
 
 c = json.load(sys.stdin)
-assert set(c["services"]) == {"backend", "chat-ui", "admin-ui", "model-fixture"}
+assert set(c["services"]) == {"backend", "admin-ui", "model-fixture"}
 assert set(c["networks"]) == {"default"} and c["networks"]["default"]["internal"]
 for name, s in c["services"].items():
     assert s["image"] == (sys.argv[1] if name in {"backend", "model-fixture"} else sys.argv[2])
@@ -168,7 +163,7 @@ compose_check() {
   python -c 'import json,sys; j=json.load(sys.stdin); assert j["inference_ready"] and j["network_calls"] == 0' < "$work/doctor.json"
   if ! "${compose[@]}" up --no-build --pull never --wait --wait-timeout 60 </dev/null >&2; then
     local target
-    for target in backend chat-ui admin-ui model-fixture; do
+    for target in backend admin-ui model-fixture; do
       printf 'Compose service diagnostic for %s:\n' "$target" >&2
       "${compose[@]}" logs --no-color --tail 100 "$target" 2>&1 | python -c '
 import sys
@@ -202,7 +197,7 @@ print(",".join(k for k, v in signatures.items() if v in log) or "no-known-error"
     return 1
   fi
   local service actual image network
-  for service in backend chat-ui admin-ui model-fixture; do
+  for service in backend admin-ui model-fixture; do
     image=$headless_id
     [[ "$service" = *-ui ]] && image=$ui_id
     actual=$("${compose[@]}" ps -q "$service")
@@ -226,7 +221,7 @@ printf '%s' "$input" | compose_check > "$work/browser-result.json"
 python -c '
 import json, sys
 x=json.load(sys.stdin)
-assert x["chat"] and x["admin"] and x["verified_asset_digests"]
+assert x["consumer_api"] and x["admin"] and x["verified_asset_digests"]
 x.update(source_commit=sys.argv[1], headless_config=sys.argv[2], ui_config=sys.argv[3], browser_image=sys.argv[4])
 print(json.dumps(x, indent=2))
 ' "$sha" "$headless_id" "$ui_id" "$browser" < "$work/browser-result.json" > "$out"

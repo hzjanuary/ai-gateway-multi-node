@@ -55,6 +55,11 @@ class Router:
         self.strategy = settings.strategy
         self.logs: deque[dict[str, Any]] = deque(maxlen=100)
         self.web_queries = 0
+        self.requests_started = 0
+        self.requests_completed = 0
+        self.requests_failed = 0
+        self.requests_cancelled = 0
+        self.request_seconds = 0.0
 
     def audit(self, request_id: str, code: str, provider: str | None = None) -> None:
         # Values come only from generated IDs, enums, validated registry IDs.
@@ -67,8 +72,28 @@ class Router:
 
     def stats(self) -> dict[str, Any]:
         now = time.monotonic()
+        finished = self.requests_completed + self.requests_failed + self.requests_cancelled
         return {
             "strategy": self.strategy,
+            "configuration_ready": self.ready(),
+            "requests": {
+                "started": self.requests_started,
+                "completed": self.requests_completed,
+                "failed": self.requests_failed,
+                "cancelled": self.requests_cancelled,
+                "average_elapsed_ms": (
+                    round(self.request_seconds * 1000 / finished, 1) if finished else None
+                ),
+            },
+            "limits": {
+                "concurrent_requests": self.settings.max_concurrent,
+                "max_attempts": self.settings.max_attempts,
+                "request_output_token_budget": self.settings.request_token_budget,
+                "deadline_seconds": self.settings.deadline_seconds,
+                "attempt_seconds": self.settings.attempt_seconds,
+                "cooldown_seconds": self.settings.cooldown_seconds,
+                "web_enrichment_enabled": self.settings.web_enrichment_enabled,
+            },
             "active_requests": self.active,
             "state_persistence": "ephemeral_single_process",
             "web_queries": self.web_queries,
@@ -91,6 +116,9 @@ class Router:
                     "cooldown_seconds": max(0, round(n.open_until - now, 2)),
                     "calls": n.calls,
                     "reserved_tokens": n.reserved_tokens,
+                    "call_limit": n.config.call_limit,
+                    "token_limit": n.config.token_limit,
+                    "concurrency_limit": n.config.max_concurrent,
                     "successes": n.successes,
                     "failures": n.failures,
                     "cancellations": n.cancellations,
@@ -176,7 +204,10 @@ class Router:
             raise GatewayError("concurrency_limit", 429)
         nodes = self.candidates(request)
         self.active += 1
-        deadline = time.monotonic() + self.settings.deadline_seconds
+        self.requests_started += 1
+        began = time.monotonic()
+        outcome = "failed"
+        deadline = began + self.settings.deadline_seconds
         attempts = 0
         reserved = 0
         last_error = GatewayError("providers_exhausted", 503)
@@ -256,6 +287,7 @@ class Router:
                                     raise GatewayError("upstream_token_limit")
                             emitted = True
                             if chunk.done:
+                                outcome = "completed"
                                 finished = True
                                 node.successes += 1
                                 node.open_until = 0
@@ -287,7 +319,18 @@ class Router:
                         node.unknown_usage_calls += 1
                     node.in_flight -= 1
             raise last_error
+        except (asyncio.CancelledError, GeneratorExit):
+            if outcome != "completed":
+                outcome = "cancelled"
+            raise
         finally:
+            if outcome == "completed":
+                self.requests_completed += 1
+            elif outcome == "cancelled":
+                self.requests_cancelled += 1
+            else:
+                self.requests_failed += 1
+            self.request_seconds += time.monotonic() - began
             self.active -= 1
 
     @staticmethod

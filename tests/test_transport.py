@@ -280,3 +280,37 @@ def test_cross_provider_fallback_requires_operator_and_request_consent(
             assert "event: end" in result.text and '"provider": "local"' in result.text
         else:
             assert result.json()["provider"] == "local" and result.json()["model"] == "test-model"
+
+
+def test_admin_metrics_use_observed_requests_and_local_quotas(upstream, auth, admin):
+    upstream.replies.extend([cf("result"), Reply(status=503)])
+    with client_for([cloud(call_limit=3, token_limit=2000)]) as client:
+        url = "/v1/monitoring/stats"
+        assert client.get(url, headers=auth).status_code == 403
+        initial = client.get(url, headers=admin).json()
+        assert initial["configuration_ready"] and initial["requests"]["average_elapsed_ms"] is None
+        assert (
+            client.post("/v1/inference", headers=auth, json={"prompt": "success"}).status_code
+            == 200
+        )
+        assert (
+            client.post("/v1/inference", headers=auth, json={"prompt": "error"}).status_code == 503
+        )
+        stats = client.get(url, headers=admin).json()
+        assert stats["requests"] == {
+            "started": 2,
+            "completed": 1,
+            "failed": 1,
+            "cancelled": 0,
+            "average_elapsed_ms": stats["requests"]["average_elapsed_ms"],
+        }
+        assert stats["requests"]["average_elapsed_ms"] >= 0
+        assert stats["limits"]["request_output_token_budget"] == 4096
+        node = stats["providers"][0]
+        assert (
+            node["calls"],
+            node["call_limit"],
+            node["reserved_tokens"],
+            node["token_limit"],
+        ) == (2, 3, 1024, 2000)
+        assert node["circuit"] == "open" and not stats["configuration_ready"]

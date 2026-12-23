@@ -33,7 +33,7 @@ def parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     ui = sub.add_parser("ui")
-    ui.add_argument("role", choices=["chat", "admin"])
+    ui.add_argument("role", choices=["admin"])
     ui.add_argument("--host", default="127.0.0.1")
     ui.add_argument("--port", type=int)
     for command in ("request", "metrics", "reset"):
@@ -124,7 +124,7 @@ def run(args: argparse.Namespace) -> int:
         return 0 if settings.inference_hash else 1
     if args.command == "ui":
         settings = load_settings(directory)
-        if args.role == "admin" and not settings.admin_hash:
+        if not settings.admin_hash:
             raise ConfigError("Admin UI disabled: no private admin hash")
         # Streamlit resolves credential/config paths on import and during startup.
         with _streamlit_home():
@@ -133,7 +133,6 @@ def run(args: argparse.Namespace) -> int:
             except ImportError as exc:
                 raise ConfigError("Install the locked ui extra first") from exc
             entry = Path(__file__).with_name("ui.py")
-            os.environ["GATEWAY_UI_ROLE"] = args.role
             os.environ["GATEWAY_CONFIG_DIR"] = str(directory)
             sys.argv = [
                 "streamlit",
@@ -142,7 +141,7 @@ def run(args: argparse.Namespace) -> int:
                 "--server.address",
                 args.host,
                 "--server.port",
-                str(args.port or (8502 if args.role == "admin" else 8501)),
+                str(args.port or 8502),
                 "--server.headless",
                 "true",
                 "--global.developmentMode",

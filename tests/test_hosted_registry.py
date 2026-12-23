@@ -400,6 +400,6 @@ def test_admin_ui_add_and_mask_key(tmp_path, monkeypatch):
         assert all(field.value != UPSTREAM for field in ui.text_input)
         with pytest.raises(KeyError):
             ui.session_state["hosted-provider-key-0"]
-        assert not any(UPSTREAM in str(item.value) for item in ui.json)
+        assert not any(UPSTREAM in str(item.value) for item in ui.dataframe)
         assert [provider.config.id for provider in app.state.router.nodes] == ["my-groq"]
         assert not app.state.router.nodes[0].config.authorized

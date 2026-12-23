@@ -43,9 +43,11 @@ The primary private mount remains read-only. For an optional separate writeable
 provider registry, see [Docker admin setup](hosted-providers.md).
 
 CLI commands: `config init [--admin]`, `doctor`, `provider list`, `provider
- test-metadata`, `serve`, `ui chat|admin`, `request`, `metrics`, `reset --confirm`.
+ test-metadata`, `serve`, `ui admin`, `request`, `metrics`, `reset --confirm`.
 `request` can add `--stream`, `--provider`, `--max-tokens`, `--max-attempts`,
 `--allow-fallback`, `--allow-policy-fallback`, `--web-enrichment`, `--prompt-file`, `--token-file`, `--url`.
+The old chat launcher and Compose `ui` profile were removed. For consumer inference
+use the API/CLI; Admin has no prompt or chat interface.
 Do not point --url or BACKEND_URL at an untrusted server: it receives the role token.
 Use HTTPS for remote URLs. Metadata commands are offline and cannot prove upstream
 credentials, billing or model compatibility. Only a separately authorized live
