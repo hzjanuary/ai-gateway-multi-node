@@ -45,6 +45,27 @@ newer Amazon Linux candidate and its independent release requirements.
 **Release decisions and measured limitations:** [verification](docs/release/verification.md).
 Source readiness and image security approval are independent. No availability SLA.
 
+## Admin-only dashboard preview
+
+Applications use the authenticated API or CLI; there is no end-user chat UI.
+The optional dark admin dashboard shows measured request outcomes and latency,
+local quota reservations and circuit state. Administrators can also manage hosted
+providers and runtime settings.
+
+![Dark Gateway admin dashboard showing request outcomes and latency from local test nodes](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/ai-gateway/admin-preview.png)
+
+<details>
+<summary>Watch the 13.3-second admin walkthrough (24 fps)</summary>
+
+![Gateway admin walkthrough: Dashboard, Providers, Settings, and applying a routing choice](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/ai-gateway/admin-preview.gif)
+
+</details>
+
+The walkthrough shows the actual dashboard from this feature branch. Metrics
+come from six synthetic requests to local mock nodes: five successes and one
+failure. No live provider was contacted. The displayed quotas are local
+reservations, not provider account usage or billing.
+
 ## Local installation
 
 Python 3.12 or 3.13 is recommended. The container build targets Linux amd64
