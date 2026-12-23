@@ -63,9 +63,26 @@ SHA-256 `b9140f062093b47976a6dcd0ecffa814597a1d989ab49544d2f8a5851de98b73` and t
 Nevertheless, the benchmark emitted no usable timing before the 240-second
 watchdog. A separate 45-second `pp8/tg4` one-repeat diagnostic loaded the CPU
 backend but did not complete. This shared VM result is inconclusive; it is not
-a performance result or evidence of model failure. CUDA has not been measured
-here. No cross-quantization comparison or language-quality assessment was made,
-and these results do not justify changing a production provider model.
+a performance result or evidence of model failure.
+
+The separate Colab pilot detected a Tesla T4 with NVIDIA driver `580.82.07`.
+`nvcc` was available; cloning the same pinned upstream commit and configuring
+CMake for CUDA succeeded. The next step, `cmake --build … --target llama-bench
+--parallel 2`, hit the 480-second watchdog. No model download or benchmark
+executed on T4. The Colab runtime was disconnected afterward.
+
+For a future run, check an official prebuilt Linux x86-64 CUDA release that
+includes `llama-bench`. Pin the release and published SHA-256, and verify its
+runtime/driver and T4 (compute capability 7.5) support before downloading model
+weights. The [b7845 asset list](https://github.com/ggml-org/llama.cpp/releases/expanded_assets/b7845)
+only lists CUDA binaries for Windows, so there is no confirmed matching prebuilt
+Linux CUDA archive for that pin. If selecting a different upstream build, use
+that same revision for any planned CPU/T4 comparison and hold the model and
+workload fixed.
+
+There is no measured CPU/T4 speedup, cross-quantization throughput comparison,
+or language-quality assessment. These outcomes do not justify changing a
+production provider model.
 
 Sources: [official Qwen revision](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67),
 [llama-bench documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/llama-bench).
