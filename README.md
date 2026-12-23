@@ -204,7 +204,9 @@ uv run gateway ui admin
 
 Admin binds loopback by default and checks its separate admin token against the
 backend on every rerun. The **Dashboard** shows configuration readiness, actual
-request counts/elapsed time, circuits, local quota reservations and safe events.
+request counts/elapsed time, provider outcome and measured latency charts, circuit
+state, local quota reservations and safe events. The bundled admin launcher uses
+a dark theme by default.
 **Providers** shows static nodes and lets authorized operators manage hosted nodes
 when the private registry is enabled. **Settings** applies routing choices and
 shows host-owned policy. None of these views sends a provider test request.

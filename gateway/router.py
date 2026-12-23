@@ -30,6 +30,8 @@ class Node:
     input_tokens: int = 0
     output_tokens: int = 0
     in_flight: int = 0
+    latency_samples: int = 0
+    elapsed_seconds: float = 0.0
     open_until: float = 0
     disabled: bool = False
     last_error: str | None = None
@@ -123,6 +125,12 @@ class Router:
                     "failures": n.failures,
                     "cancellations": n.cancellations,
                     "in_flight": n.in_flight,
+                    "latency_samples": n.latency_samples,
+                    "average_attempt_ms": (
+                        round(n.elapsed_seconds * 1000 / n.latency_samples, 1)
+                        if n.latency_samples
+                        else None
+                    ),
                     "input_tokens": n.input_tokens,
                     "output_tokens": n.output_tokens,
                     "unknown_usage_calls": n.unknown_usage_calls,
@@ -243,7 +251,8 @@ class Router:
                 accounted = False
                 finished = False
                 output_bytes = 0
-                attempt_deadline = min(deadline, time.monotonic() + self.settings.attempt_seconds)
+                attempt_began = time.monotonic()
+                attempt_deadline = min(deadline, attempt_began + self.settings.attempt_seconds)
                 try:
                     async with aclosing(
                         HTTPAdapter(node.config, self.client).generate(request)
@@ -317,6 +326,8 @@ class Router:
                 finally:
                     if not accounted:
                         node.unknown_usage_calls += 1
+                    node.elapsed_seconds += time.monotonic() - attempt_began
+                    node.latency_samples += 1
                     node.in_flight -= 1
             raise last_error
         except (asyncio.CancelledError, GeneratorExit):

@@ -150,6 +150,18 @@ def run(args: argparse.Namespace) -> int:
                 "none",
                 "--browser.gatherUsageStats",
                 "false",
+                "--client.toolbarMode",
+                "minimal",
+                "--theme.base",
+                "dark",
+                "--theme.primaryColor",
+                "#50DAD1",
+                "--theme.backgroundColor",
+                "#101826",
+                "--theme.secondaryBackgroundColor",
+                "#1C293A",
+                "--theme.textColor",
+                "#E9F0FA",
             ]
             streamlit_cli.main()
         return 0

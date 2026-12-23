@@ -95,6 +95,7 @@ def test_cli_streamlit_home_is_private_and_scoped(tmp_path, monkeypatch, home_ac
     def fail_at_startup():
         observed = Path.home()
         seen.append(observed)
+        assert sys.argv[sys.argv.index("--theme.base") + 1] == "dark"
         assert stat.S_IMODE(observed.stat().st_mode) == 0o700
         assert observed.stat().st_uid == os.geteuid()
         raise RuntimeError("synthetic UI startup failure")
@@ -144,6 +145,8 @@ def test_optional_admin_and_headless_consumer_api(tmp_path, monkeypatch, upstrea
         test.run()
         assert any(m.label == "Requests started" and m.value == "1" for m in test.metric)
         assert any(m.label == "Average elapsed" and "ms" in m.value for m in test.metric)
+        assert not test.exception
+        assert len(test.get("vega_lite_chart")) == 5
         assert len(upstream.calls) == 1
         assert app.state.router.nodes[0].successes == 1
 
@@ -205,3 +208,48 @@ def test_disconnect_before_headers_and_after_first_output(upstream):
         assert app.state.router.active == 0
         assert app.state.router.nodes[0].cancellations == 2
         assert upstream.closed.wait(2)
+
+
+def test_dashboard_charts_never_invent_unmeasured_latency_or_quota():
+    from gateway.ui import chart_data
+
+    tracking = {
+        "calls": 3,
+        "successes": 1,
+        "failures": 1,
+        "cancellations": 1,
+        "call_limit": 2,
+        "token_limit": 100,
+        "reserved_tokens": 110,
+        "latency_samples": 3,
+        "average_attempt_ms": 71.25,
+        "circuit": "half_open",
+        "authorized": True,
+    }
+    data = chart_data(
+        [
+            {"id": "measured", **tracking},
+            {
+                "id": "untested",
+                **tracking,
+                "calls": 0,
+                "average_attempt_ms": None,
+                "latency_samples": 0,
+                "authorized": False,
+            },
+        ]
+    )
+    assert data["latency"] == [{"Node": "measured", "Mean (ms)": 71.25}]
+    assert data["attempts"][0] == {
+        "Node": "measured",
+        "Attempts": 3,
+        "Succeeded": 1,
+        "Failed": 1,
+        "Cancelled": 1,
+    }
+    assert data["calls"][0] == {"Node": "measured", "Spent": 3, "Remaining": 0}
+    assert data["tokens"][0] == {"Node": "measured", "Reserved": 110, "Remaining": 0}
+    assert data["circuits"] == [
+        {"Circuit": "Half Open", "Nodes": 1},
+        {"Circuit": "Not enabled", "Nodes": 1},
+    ]

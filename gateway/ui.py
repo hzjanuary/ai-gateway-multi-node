@@ -2,6 +2,7 @@
 
 import os
 import secrets
+from collections import Counter
 from typing import Any
 
 import httpx
@@ -141,6 +142,106 @@ def provider_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def chart_data(nodes: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    attempts = []
+    latency = []
+    calls = []
+    tokens = []
+    circuit_status = Counter[str]()
+    for node in nodes:
+        identity = {"Node": node["id"]}
+        attempts.append(
+            identity
+            | {
+                "Attempts": node["calls"],
+                "Succeeded": node["successes"],
+                "Failed": node["failures"],
+                "Cancelled": node["cancellations"],
+            }
+        )
+        elapsed = node.get("average_attempt_ms")
+        if elapsed is not None and node.get("latency_samples", 0) > 0:
+            latency.append(identity | {"Mean (ms)": elapsed})
+        calls.append(
+            identity
+            | {
+                "Spent": node["calls"],
+                "Remaining": max(0, node["call_limit"] - node["calls"]),
+            }
+        )
+        tokens.append(
+            identity
+            | {
+                "Reserved": node["reserved_tokens"],
+                "Remaining": max(0, node["token_limit"] - node["reserved_tokens"]),
+            }
+        )
+        state = node["circuit"].replace("_", " ").title() if node["authorized"] else "Not enabled"
+        circuit_status[state] += 1
+    return {
+        "attempts": attempts,
+        "latency": latency,
+        "calls": calls,
+        "tokens": tokens,
+        "circuits": [{"Circuit": name, "Nodes": value} for name, value in circuit_status.items()],
+    }
+
+
+def dashboard_charts(nodes: list[dict[str, Any]]) -> None:
+    import streamlit as st
+
+    charts = chart_data(nodes)
+    st.subheader("Provider activity")
+    st.caption(
+        "Attempt counts include explicit retries; the overview above counts admitted requests."
+    )
+    volume, elapsed = st.columns(2)
+    with volume:
+        st.markdown("**Attempts and outcomes**")
+        st.bar_chart(
+            charts["attempts"],
+            x="Node",
+            y=["Attempts", "Succeeded", "Failed", "Cancelled"],
+            color=["#6A8FEA", "#50DAD1", "#F38E9E", "#F1C879"],
+            stack=False,
+            height=218,
+        )
+    with elapsed:
+        st.markdown("**Mean measured attempt latency**")
+        if charts["latency"]:
+            st.bar_chart(charts["latency"], x="Node", y="Mean (ms)", color="#B0AEF9", height=218)
+        else:
+            st.info("No attempts have finished yet.")
+    st.caption(
+        "Latency is elapsed time for settled attempts, including errors and cancellations. It is not time to first token."
+    )
+    st.subheader("Local quota reservations")
+    call_quota, output_quota = st.columns(2)
+    with call_quota:
+        st.markdown("**Calls: spent and remaining**")
+        st.bar_chart(
+            charts["calls"],
+            x="Node",
+            y=["Spent", "Remaining"],
+            color=["#50DAD1", "#35455D"],
+            stack=True,
+            height=200,
+        )
+    with output_quota:
+        st.markdown("**Output tokens: reserved and remaining**")
+        st.bar_chart(
+            charts["tokens"],
+            x="Node",
+            y=["Reserved", "Remaining"],
+            color=["#6A8FEA", "#35455D"],
+            stack=True,
+            height=200,
+        )
+    st.caption("Quotas are local per-process reservations, not provider bills or account balances.")
+    st.subheader("Circuit state")
+    st.bar_chart(charts["circuits"], x="Circuit", y="Nodes", color="#50DAD1", height=148)
+
+
 def dashboard(
     client: httpx.Client, url: str, headers: dict[str, str], stats: dict[str, Any]
 ) -> None:
@@ -168,12 +269,12 @@ def dashboard(
         f'{counts["completed"]:,} completed · {counts["cancelled"]:,} cancelled · '
         f'{stats["active_requests"]:,} active · {stats["web_queries"]:,} web queries'
     )
-    st.subheader("Provider circuits and quotas")
     if rows := provider_rows(stats):
+        dashboard_charts(stats["providers"])
+        st.subheader("Node details")
         st.dataframe(rows, hide_index=True, width="stretch")
     else:
         st.info("No providers registered.")
-    st.caption("Quota counters are local reservations, not provider bills or account balances.")
     st.subheader("Recent events")
     logs = client.get(url + "/v1/monitoring/logs", headers=headers)
     if logs.status_code != 200:

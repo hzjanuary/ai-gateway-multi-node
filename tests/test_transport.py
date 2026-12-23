@@ -314,3 +314,5 @@ def test_admin_metrics_use_observed_requests_and_local_quotas(upstream, auth, ad
             node["token_limit"],
         ) == (2, 3, 1024, 2000)
         assert node["circuit"] == "open" and not stats["configuration_ready"]
+        assert node["latency_samples"] == 2
+        assert node["average_attempt_ms"] >= 0

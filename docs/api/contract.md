@@ -17,7 +17,10 @@ All `/v1/status`, `/v1/providers`, `/v1/monitoring/*` and strategy/reset routes:
 admin Bearer token only. Missing admin hash means 503/disabled, never grant access.
 Stats add configuration readiness, admitted request counts/outcomes, observed
 mean elapsed time (nullable until a request finishes), and configured/local
-quota limits. They do not claim account-wide balances or live provider health.
+quota limits. Per-node fields include settled-attempt sample count and mean
+elapsed milliseconds (null with no samples). Measured elapsed time includes
+failed and cancelled attempts; no percentile, time-to-first-token, account-wide
+balance, or live health is inferred.
 No log deletion or arbitrary endpoint-management API. The legacy static registry
 requires a private config edit and restart. The optional managed registry exposes
 `GET /v1/admin/provider-registry` and `PUT /v1/admin/provider-registry/{node_id}` to
